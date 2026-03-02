@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>FARMATIME</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;padding:0;font-family:'Courier New',monospace}
+input[type=range]{-webkit-appearance:none;height:4px;border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;cursor:pointer}
+input[type=time]{color-scheme:dark}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:#111}
+::-webkit-scrollbar-thumb{background:#333;border-radius:2px}
+button,input,select{touch-action:manipulation}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.spinner{animation:spin 1s linear infinite;display:inline-block}
+.fadein{animation:fadeIn .25s ease}
+/* Auth screen */
+#auth-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;background:#080810;padding:24px}
+.ac{background:#111118;border:1px solid #2a2a3e;padding:36px 28px;max-width:360px;width:100%}
+.ac-logo{display:flex;align-items:baseline;gap:6px;margin-bottom:6px}
+.ac-logo .l1{font-size:22px;font-weight:900;letter-spacing:4px;color:#4ade80}
+.ac-logo .l2{font-size:22px;font-weight:300;letter-spacing:4px;color:#86efac}
+.ac-sub{font-size:8px;letter-spacing:3px;color:#444;margin-bottom:28px}
+.auth-inp{width:100%;background:#0e0e16;color:#e8e6df;border:1px solid #1e1e2e;
+  font-family:'Courier New',monospace;font-size:13px;padding:10px 12px;outline:none;margin-bottom:10px}
+.auth-inp:focus{border-color:#4ade8066}
+.auth-btn{width:100%;padding:14px;font-size:10px;letter-spacing:4px;font-weight:bold;
+  background:#4ade80;color:#000;border:none;cursor:pointer;font-family:'Courier New',monospace;margin-bottom:8px}
+.auth-btn:disabled{opacity:0.5;cursor:not-allowed}
+.auth-btn.sec{background:transparent;color:#4ade80;border:1px solid #4ade8033}
+.auth-err{font-size:9px;color:#ef4444;letter-spacing:1px;margin-bottom:10px;line-height:1.5}
+.auth-ok{font-size:9px;color:#4ade80;letter-spacing:1px;margin-bottom:10px}
+/* Anno screen */
+#anno-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;background:#080810;padding:24px}
+.saved-wrap{margin-bottom:20px}
+.saved-title{font-size:8px;letter-spacing:2px;color:#4b5563;margin-bottom:8px}
+.saved-list{display:flex;flex-wrap:wrap;gap:8px}
+.saved-btn{padding:5px 16px;font-size:13px;font-weight:bold;font-family:'Courier New',monospace;color:#4ade80;border:1px solid #4ade8055;background:#0a1a0e;cursor:pointer}
+.saved-btn.cur{background:#4ade80;color:#000}
+.anno-row{display:flex;align-items:center;gap:10px;margin-bottom:24px}
+.anno-adj{width:44px;height:48px;background:#1a1a28;border:1px solid #2a2a3e;color:#4ade80;font-size:22px;cursor:pointer;font-family:'Courier New',monospace;display:flex;align-items:center;justify-content:center}
+.anno-adj:active{background:#2a2a40}
+#anno-val{flex:1;text-align:center;font-size:44px;font-weight:bold;letter-spacing:4px;color:#e8e6df}
+.anno-confirm{width:100%;padding:16px;font-size:11px;letter-spacing:4px;font-weight:bold;background:#4ade80;color:#000;border:none;cursor:pointer;font-family:'Courier New',monospace}
+.anno-confirm:active{background:#22c55e}
+/* Flag badge */
+.flag-badge{display:inline-flex;align-items:center;justify-content:center;
+  width:16px;height:16px;background:#f59e0b;color:#000;font-size:8px;font-weight:bold;
+  border-radius:50%;margin-left:4px;cursor:pointer;flex-shrink:0}
+/* Readonly overlay */
+.readonly-cell{cursor:not-allowed!important;opacity:0.7}
+/* Admin user switcher */
+.user-pill{padding:3px 10px;font-size:9px;letter-spacing:1px;cursor:pointer;
+  border:1px solid #2a2a3e;background:#111118;color:#9ca3af;font-family:'Courier New',monospace}
+.user-pill.active{background:#4ade8022;border-color:#4ade8055;color:#4ade80}
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="ac" id="auth-box">
+    <div class="ac-logo"><span class="l1">FARMA</span><span class="l2">TIME</span></div>
+    <div class="ac-sub">ACCESSO AL SISTEMA</div>
+    <div id="auth-content"></div>
+  </div>
+</div>
+
+<!-- ANNO SCREEN (hidden until auth) -->
+<div id="anno-screen" style="display:none">
+  <div class="ac">
+    <div class="ac-logo"><span class="l1">FARMA</span><span class="l2">TIME</span></div>
+    <div class="ac-sub" id="anno-user-label">SELEZIONA L'ANNO DI LAVORO</div>
+    <div id="saved-wrap" class="saved-wrap" style="display:none">
+      <div class="saved-title">ANNI SALVATI</div>
+      <div id="saved-list" class="saved-list"></div>
+    </div>
+    <div class="anno-row">
+      <button class="anno-adj" onclick="adjAnno(-1)">&#8249;</button>
+      <div id="anno-val">2026</div>
+      <button class="anno-adj" onclick="adjAnno(+1)">&#8250;</button>
+    </div>
+    <button class="anno-confirm" onclick="startApp()">APRI ANNO &#9654;</button>
+    <button class="anno-confirm" style="margin-top:8px;background:transparent;color:#ef4444;border:1px solid #ef444433;font-size:9px;padding:10px"
+      onclick="doLogout()">ESCI →</button>
+  </div>
+</div>
+
+<div id="app-root" style="display:none"></div>
+
+<!-- ══════════════════════════════════════════════════════════
+     SUPABASE + AUTH LOGIC (vanilla JS)
+═══════════════════════════════════════════════════════════ -->
+<script>
+const SUPA_URL = 'https://onkztcktxrjrldefvjmb.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9ua3p0Y2t0eHJqcmxkZWZ2am1iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI0NTI1NzcsImV4cCI6MjA4ODAyODU3N30.OrnXbcxv37rgMYwQGEgZXF4r01hNFC0zwkrTNaYQl1I';
+const supabase = window.supabase.createClient(SUPA_URL, SUPA_KEY);
+
+var ANNO = new Date().getFullYear();
+var _selAnno = ANNO;
+var _currentUser = null;   // profile row
+var _session = null;
+// Admin: utente che sta visualizzando (può essere diverso da sé stesso)
+var _viewingUserId = null;
+var _viewingUserProfile = null;
+
+// ── Auth UI ──────────────────────────────────────────────────
+function renderAuthLogin(err) {
+  const c = document.getElementById('auth-content');
+  c.innerHTML = `
+    ${err ? `<div class="auth-err">⚠ ${err}</div>` : ''}
+    <input class="auth-inp" id="ai-email" type="email" placeholder="email" autocomplete="email"/>
+    <input class="auth-inp" id="ai-pass"  type="password" placeholder="password" autocomplete="current-password"/>
+    <button class="auth-btn" id="ai-login-btn" onclick="doLogin()">ACCEDI ▶</button>
+    <div style="font-size:8px;color:#4b5563;letter-spacing:1px;text-align:center">
+      Non hai un account? Contatta l'amministratore.
+    </div>
+  `;
+  const inp = document.getElementById('ai-pass');
+  if (inp) inp.addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+}
+
+async function doLogin() {
+  const email = document.getElementById('ai-email').value.trim();
+  const pass  = document.getElementById('ai-pass').value;
+  const btn   = document.getElementById('ai-login-btn');
+  if (!email || !pass) { renderAuthLogin('Inserisci email e password.'); return; }
+  btn.disabled = true;
+  btn.textContent = '◌ ACCESSO...';
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password: pass });
+  if (error) { renderAuthLogin(error.message); return; }
+  await onLogin(data.session);
+}
+
+async function doLogout() {
+  await supabase.auth.signOut();
+  _currentUser = null; _session = null; _viewingUserId = null; _viewingUserProfile = null;
+  document.getElementById('app-root').style.display = 'none';
+  document.getElementById('anno-screen').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'flex';
+  renderAuthLogin();
+}
+
+async function onLogin(session) {
+  _session = session;
+  // Carica profilo
+  const { data: profile } = await supabase
+    .from('profiles').select('*').eq('id', session.user.id).single();
+  _currentUser = profile;
+  _viewingUserId = profile.id;
+  _viewingUserProfile = profile;
+
+  document.getElementById('auth-screen').style.display = 'none';
+  showAnnoScreen();
+}
+
+// ── Anno screen ──────────────────────────────────────────────
+function showAnnoScreen() {
+  const lbl = document.getElementById('anno-user-label');
+  lbl.textContent = `CIAO, ${(_currentUser?.username || '?').toUpperCase()} · SELEZIONA L'ANNO`;
+  document.getElementById('anno-screen').style.display = 'flex';
+  _selAnno = new Date().getFullYear();
+  renderAnnoScreen();
+}
+
+function renderAnnoScreen() {
+  document.getElementById('anno-val').textContent = _selAnno;
+  // Mostra anni con dati (da Supabase non possiamo listare localmente, ma mostriamo anni comuni)
+  const years = [];
+  for (let y = new Date().getFullYear() - 2; y <= new Date().getFullYear() + 1; y++) years.push(y);
+  const wrap = document.getElementById('saved-wrap');
+  const list = document.getElementById('saved-list');
+  wrap.style.display = 'block';
+  list.innerHTML = years.map(y =>
+    `<button class="saved-btn${y===_selAnno?' cur':''}" onclick="pickAnno(${y})">${y}</button>`
+  ).join('');
+}
+
+function adjAnno(d) { _selAnno = Math.max(2020, Math.min(2099, _selAnno+d)); renderAnnoScreen(); }
+function pickAnno(y) { _selAnno = y; renderAnnoScreen(); }
+
+function startApp() {
+  ANNO = _selAnno;
+  document.getElementById('anno-screen').style.display = 'none';
+  document.getElementById('app-root').style.display = 'block';
+  document.dispatchEvent(new CustomEvent('farmatime-start'));
+}
+
+document.addEventListener('farmatime-back', function() {
+  document.getElementById('app-root').style.display = 'none';
+  showAnnoScreen();
+});
+
+// ── Init: check sessione esistente ───────────────────────────
+(async function init() {
+  renderAuthLogin();
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) {
+    await onLogin(session);
+  }
+})();
+</script>
+
+<!-- ══════════════════════════════════════════════════════════
+     REACT APP
+═══════════════════════════════════════════════════════════ -->
+<script type="text/babel">
+const {useState, useEffect, useRef, useCallback} = React;
+
+// ─── COSTANTI ──────────────────────────────────────────────────────────────────
+const GIORNI   = ["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"];
+const TIPI_C   = [".", "FESTA", "FERIE", "PERMESSO", "CONGEDO", "MALATTIA", "L104", "RECUP LAV"];
+const TIPI_D   = [".", "PAUSA PRANZO", "ECM"];
+const MESI_S   = ["GEN","FEB","MAR","APR","MAG","GIU","LUG","AGO","SET","OTT","NOV","DIC"];
+const MESI_F   = ["GENNAIO","FEBBRAIO","MARZO","APRILE","MAGGIO","GIUGNO","LUGLIO",
+                  "AGOSTO","SETTEMBRE","OTTOBRE","NOVEMBRE","DICEMBRE"];
+
+const FESTE_IT = new Set([
+  "2026-01-01","2026-01-06","2026-04-05","2026-04-06","2026-04-25",
+  "2026-05-01","2026-06-02","2026-08-15","2026-11-01","2026-12-08",
+  "2026-12-25","2026-12-26",
+]);
+
+function isFestaNazionale(year, month, day) {
+  const key = `${year}-${String(month+1).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+  return FESTE_IT.has(key);
+}
+function isFestivoGiorno(entry, year, month) {
+  const dow = GIORNI.indexOf(entry.giorno);
+  return dow === 0 || isFestaNazionale(year, month, entry.day) || entry.col_c === "FESTA";
+}
+function isFestivaDoppia(entry, year, month) {
+  const dow = GIORNI.indexOf(entry.giorno);
+  return dow === 0 && (isFestaNazionale(year, month, entry.day) || entry.col_c === "FESTA");
+}
+const ECM_BONUS_MIN = 360;
+function getSlotByHour(min) {
+  if (min < 11*60) return "mat";
+  if (min < 18*60) return "pom";
+  return "not";
+}
+
+// ─── UTILITIES ────────────────────────────────────────────────────────────────
+function pad(n) { return String(n).padStart(2,"0"); }
+function timeToMin(t) {
+  if (!t) return null;
+  const p = t.split(":");
+  if (p.length < 2) return null;
+  const h = parseInt(p[0],10), m = parseInt(p[1],10);
+  if (isNaN(h)||isNaN(m)) return null;
+  return h*60+m;
+}
+function minToTime(m) {
+  if (m===null||m===undefined) return "--:--";
+  const sign = m<0?"-":"";
+  const a = Math.abs(m);
+  return `${sign}${pad(Math.floor(a/60))}:${pad(a%60)}`;
+}
+function overlap(s,e,a,b) { const lo=Math.max(s,a),hi=Math.min(e,b); return hi>lo?hi-lo:0; }
+
+// ─── CALCOLO ORE ──────────────────────────────────────────────────────────────
+function calcSlotNotte(inT,outT) {
+  const s=timeToMin(inT),e=timeToMin(outT);
+  if (s===null||e===null) return {tot:0,nott:0,diurno:0};
+  const tot = e<s?(1440-s)+e:e-s;
+  let nott=0;
+  if (e<s) {
+    nott+=overlap(s,1440,0,360)+overlap(s,1440,1320,1440);
+    nott+=overlap(0,e,0,360)+overlap(0,e,1320,1440);
+  } else {
+    nott+=overlap(s,e,0,360)+overlap(s,e,1320,1440);
+  }
+  return {tot,nott,diurno:tot-nott};
+}
+function calcSlotDiurno(inT,outT) {
+  const s=timeToMin(inT),e=timeToMin(outT);
+  if (s===null||e===null) return {tot:0,nott:0,diurno:0};
+  const tot=e>s?e-s:0;
+  const nott=overlap(s,e,0,360)+overlap(s,e,1320,1440);
+  return {tot,nott,diurno:tot-nott};
+}
+function floorQ(min) { return Math.floor(min/15)*15; }
+function calcEntry(entry) {
+  const a=calcSlotDiurno(entry.mat_in,entry.mat_out);
+  const b=calcSlotDiurno(entry.pom_in,entry.pom_out);
+  const c=calcSlotNotte(entry.not_in,entry.not_out);
+  const totRaw=a.tot+b.tot+c.tot;
+  const nottRaw=a.nott+b.nott+c.nott;
+  const tot=floorQ(totRaw);
+  const nott=floorQ(nottRaw);
+  return {tot,nott,diurno:Math.max(0,tot-nott),totRaw};
+}
+function getStd(entry,stdWeek) {
+  if (entry.col_c==="FESTA") return 0;
+  if (entry.ore_std!==undefined) return entry.ore_std;
+  const dow=GIORNI.indexOf(entry.giorno);
+  if (stdWeek) return stdWeek[dow];
+  if (dow===0||dow===6) return 0;
+  return 480;
+}
+function isDomenica(e) { return GIORNI.indexOf(e.giorno)===0; }
+
+// ─── INIT DATI ────────────────────────────────────────────────────────────────
+function getDays(y,m) { return new Date(y,m+1,0).getDate(); }
+const DEFAULT_STD_WEEK = [0,480,480,480,480,480,0];
+
+function initMonth(year,month,stdWeek) {
+  const sw=stdWeek||DEFAULT_STD_WEEK;
+  return Array.from({length:getDays(year,month)},(_,i)=>{
+    const d=new Date(year,month,i+1),dow=d.getDay();
+    const isFesta=isFestaNazionale(year,month,i+1);
+    return {
+      day:i+1,giorno:GIORNI[dow],
+      col_c:isFesta?"FESTA":".",col_d:".",
+      mat_in:"",mat_out:"",pom_in:"",pom_out:"",not_in:"",not_out:"",
+      ore_std:isFesta?0:sw[dow],
+    };
+  });
+}
+
+function migrateData(data, anno, stdWeek) {
+  if (!data) return null;
+  const migrated={};
+  for (let m=0;m<12;m++) {
+    const md=data[m]||initMonth(anno,m,stdWeek);
+    migrated[m]=md.map(e=>{
+      const isFesta=isFestaNazionale(anno,m,e.day);
+      if (isFesta&&e.col_c===".") { const dow=GIORNI.indexOf(e.giorno); return {...e,col_c:"FESTA",ore_std:0}; }
+      if (e.col_c==="FESTA") return {...e,ore_std:0};
+      return e;
+    });
+  }
+  return migrated;
+}
+
+// ─── CREDITO GIORNALIERO ─────────────────────────────────────────────────────
+const ASSENZE_C_SET=new Set(["PERMESSO","FERIE","CONGEDO","L104","MALATTIA"]);
+function calcCreditoGiorno(entry,stdWeek) {
+  const {tot}=calcEntry(entry);
+  const std=getStd(entry,stdWeek);
+  const hasAssenza=ASSENZE_C_SET.has(entry.col_c);
+  let cred=hasAssenza?Math.max(0,tot-std):(tot-std);
+  if (entry.col_d==="ECM") cred+=ECM_BONUS_MIN;
+  return cred;
+}
+
+// ─── RIEPILOGO ────────────────────────────────────────────────────────────────
+function tipoGiorno(e,year,month) {
+  const dom=isDomenica(e);
+  const doppio=isFestivaDoppia(e,year,month);
+  const fest=isFestivoGiorno(e,year,month)&&!dom;
+  return {dom,doppio,fest,feriale:!dom&&!fest};
+}
+function accumulaTipo(tipo,diur,nott,acc) {
+  if (tipo.doppio) { acc.diurnoDomenicale+=diur;acc.nottDomenicale+=nott;acc.diurnoDoppio+=diur;acc.nottDoppio+=nott; }
+  else if (tipo.dom) { acc.diurnoDomenicale+=diur;acc.nottDomenicale+=nott; }
+  else if (tipo.fest) { acc.diurnoFestivo+=diur;acc.nottFestivo+=nott; }
+  else { acc.diurnoFeriale+=diur;acc.nottFeriale+=nott; }
+}
+
+function calcRiepilogo(md,year,month=0,stdWeek=null) {
+  let totOre=0,diurno=0,notturno=0,credito=0;
+  const acc={diurnoFestivo:0,diurnoDomenicale:0,diurnoFeriale:0,nottFestivo:0,nottDomenicale:0,nottFeriale:0,diurnoDoppio:0,nottDoppio:0};
+  let permessi=0,ferie=0,congedo=0,l104=0,malattia=0,recupero=0,buoniPasto=0,ecm=0,ecmBonus=0;
+  let feriePrese=0,permessiPresi=0,congediPresi=0;
+  const ASSENZE_C=["PERMESSO","FERIE","CONGEDO","L104","MALATTIA"];
+
+  md.forEach((e,idx)=>{
+    const {tot,nott,diurno:diur}=calcEntry(e);
+    const std=getStd(e,stdWeek);
+    totOre+=tot;diurno+=diur;notturno+=nott;
+    credito+=calcCreditoGiorno(e,stdWeek);
+    const hasAssenza=ASSENZE_C.includes(e.col_c);
+    const oreAssenza=hasAssenza?Math.max(0,std-tot):0;
+    const tipoD=tipoGiorno(e,year,month);
+
+    function getTipoNext() {
+      const nextE=md[idx+1];
+      if (nextE) return tipoGiorno(nextE,year,month);
+      const nm=month===11?0:month+1,ny=month===11?year+1:year;
+      const nd=new Date(ny,nm,1),dow=nd.getDay();
+      const nf=isFestaNazionale(ny,nm,1),dom=dow===0;
+      return {dom,doppio:dom&&nf,fest:nf&&!dom,feriale:!dom&&!nf};
+    }
+
+    if (e.not_in&&e.not_out&&timeToMin(e.not_out)!==null&&timeToMin(e.not_in)!==null) {
+      const s=timeToMin(e.not_in),eT=timeToMin(e.not_out);
+      const crossMidnight=eT<s;
+      if (crossMidnight) {
+        const tipoNext=getTipoNext();
+        const diurD=floorQ(overlap(s,1440,360,1320)),nottD=floorQ(overlap(s,1440,1320,1440)+overlap(s,1440,0,360));
+        accumulaTipo(tipoD,diurD,nottD,acc);
+        const diurD1=floorQ(overlap(0,eT,360,1320)),nottD1=floorQ(overlap(0,eT,1320,1440)+overlap(0,eT,0,360));
+        accumulaTipo(tipoNext,diurD1,nottD1,acc);
+      } else { accumulaTipo(tipoD,diur,nott,acc); }
+    } else { accumulaTipo(tipoD,diur,nott,acc); }
+
+    if (e.col_c==="PERMESSO")  permessi+=oreAssenza;
+    if (e.col_c==="FERIE")     ferie+=oreAssenza;
+    if (e.col_c==="L104")      l104+=oreAssenza;
+    if (e.col_c==="MALATTIA")  malattia+=oreAssenza;
+    if (e.col_c==="CONGEDO")   congedo+=oreAssenza;
+    if (e.col_c==="FERIE")    { feriePrese+=std||480; }
+    if (e.col_c==="PERMESSO") { permessiPresi+=std||480;feriePrese+=std||480; }
+    if (e.col_c==="CONGEDO")  { congediPresi+=std||480;feriePrese+=std||480; }
+    if (e.col_d==="PAUSA PRANZO") buoniPasto++;
+    if (e.col_d==="ECM") { ecm+=tot;ecmBonus+=ECM_BONUS_MIN; }
+  });
+
+  return {totOre,diurno,notturno,credito,...acc,
+          permessi,ferie,congedo,l104,malattia,recupero,buoniPasto,ecm,ecmBonus,
+          feriePrese,permessiPresi,congediPresi};
+}
+
+// ─── GEOLOCALIZZAZIONE ────────────────────────────────────────────────────────
+function distanzaMetri(lat1,lon1,lat2,lon2) {
+  const R=6371000,dLat=(lat2-lat1)*Math.PI/180,dLon=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function getPosizioneAttuale() {
+  return new Promise((resolve,reject)=>{
+    if (!navigator.geolocation) { reject('GPS non disponibile.'); return; }
+    navigator.geolocation.getCurrentPosition(
+      p=>resolve({lat:p.coords.latitude,lon:p.coords.longitude}),
+      e=>{ const msg=e.code===1?'Permesso GPS negato.':e.code===2?'Posizione non disponibile.':'Timeout GPS.';reject(msg); },
+      {enableHighAccuracy:true,timeout:10000,maximumAge:0}
+    );
+  });
+}
+
+// ─── SUPABASE DATA ACCESS ────────────────────────────────────────────────────
+async function dbLoadData(userId, anno) {
+  // Carica tutti i mesi di un anno per un utente
+  const { data } = await supabase
+    .from('timesheet_data')
+    .select('mese, days_data')
+    .eq('user_id', userId)
+    .eq('anno', anno);
+  return data || [];
+}
+
+async function dbSaveMonth(userId, anno, mese, daysData) {
+  await supabase.from('timesheet_data').upsert({
+    user_id: userId, anno, mese, days_data: daysData, updated_at: new Date().toISOString()
+  }, { onConflict: 'user_id,anno,mese' });
+}
+
+async function dbLoadStdWeek(userId, anno) {
+  const { data } = await supabase.from('std_week')
+    .select('week_data').eq('user_id', userId).eq('anno', anno).single();
+  return data?.week_data || DEFAULT_STD_WEEK;
+}
+
+async function dbSaveStdWeek(userId, anno, weekData) {
+  await supabase.from('std_week').upsert({
+    user_id: userId, anno, week_data: weekData, updated_at: new Date().toISOString()
+  }, { onConflict: 'user_id,anno' });
+}
+
+async function dbLoadGeo(userId) {
+  const { data } = await supabase.from('geo_settings')
+    .select('*').eq('user_id', userId).single();
+  return data;
+}
+
+async function dbSaveGeo(userId, geoData) {
+  await supabase.from('geo_settings').upsert({
+    user_id: userId, ...geoData, updated_at: new Date().toISOString()
+  }, { onConflict: 'user_id' });
+}
+
+async function dbLoadFlags(userId, anno) {
+  const { data } = await supabase.from('change_requests')
+    .select('*').eq('user_id', userId).eq('anno', anno).eq('status', 'pending')
+    .order('created_at', { ascending: false });
+  return data || [];
+}
+
+async function dbCreateFlag(userId, anno, mese, dayIndex, field, currentVal, requestedVal, note) {
+  const { data, error } = await supabase.from('change_requests').insert({
+    user_id: userId, anno, mese, day_index: dayIndex,
+    field, current_val: String(currentVal||''), requested_val: String(requestedVal),
+    note: note||null, status: 'pending'
+  }).select().single();
+  return { data, error };
+}
+
+async function dbLoadAllPendingFlags() {
+  const { data } = await supabase.from('change_requests')
+    .select('*, profiles(username, full_name)')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false });
+  return data || [];
+}
+
+async function dbLoadAllUsers() {
+  const { data } = await supabase.from('profiles').select('*').order('username');
+  return data || [];
+}
+
+async function dbLoadScelte(userId, anno) {
+  const { data } = await supabase.from('riepilogo_scelte')
+    .select('mese, fp, cong').eq('user_id', userId).eq('anno', anno);
+  const result = {};
+  (data||[]).forEach(r => { result[r.mese] = { fp: r.fp, cong: r.cong }; });
+  return result;
+}
+
+async function dbSaveScelta(userId, anno, mese, fp, cong) {
+  await supabase.from('riepilogo_scelte').upsert({
+    user_id: userId, anno, mese, fp, cong, updated_at: new Date().toISOString()
+  }, { onConflict: 'user_id,anno,mese' });
+}
+
+// ─── APP ──────────────────────────────────────────────────────────────────────
+function App() {
+  const now  = new Date();
+  const [page, setPage]               = useState("timbra");
+  const [currentMonth, setCurrentMonth] = useState(now.getMonth());
+  const [allData, setAllData]         = useState(null); // null = loading
+  const [stdWeek, setStdWeekState]    = useState(DEFAULT_STD_WEEK);
+  const [lastAction, setLastAction]   = useState(null);
+  const [geoError, setGeoError]       = useState(null);
+  const [geoChecking, setGeoChecking] = useState(false);
+  const [clock, setClock]             = useState(new Date());
+  const [editCell, setEditCell]       = useState(null);
+  const [editValue, setEditValue]     = useState("");
+  const [flags, setFlags]             = useState([]); // pending change requests per questo utente
+  const [allFlags, setAllFlags]       = useState([]); // admin: tutte le richieste pending
+  const [geoSettings, setGeoSettings] = useState(null);
+  const [allUsers, setAllUsers]       = useState([]);
+  const [viewingUserId, setViewingUserId] = useState(_viewingUserId);
+  const [viewingProfile, setViewingProfile] = useState(_viewingUserProfile);
+  const [scelte, setScelte]           = useState({});
+  const [loading, setLoading]         = useState(true);
+
+  const isAdmin = _currentUser?.role === 'admin';
+  const isOwnData = viewingUserId === _currentUser?.id;
+  // Dipendente: può modificare col_c e col_d direttamente; resto solo tramite flag
+  // Admin: modifica tutto
+  const canEditDirect = isAdmin;
+  const canEditCD = !isAdmin; // dipendente può editare C e D direttamente
+
+  // ── Load data ──────────────────────────────────────────────
+  const loadAll = useCallback(async (uid) => {
+    setLoading(true);
+    try {
+      const [rows, sw, geo, fl, sc] = await Promise.all([
+        dbLoadData(uid, ANNO),
+        dbLoadStdWeek(uid, ANNO),
+        dbLoadGeo(uid),
+        dbLoadFlags(uid, ANNO),
+        dbLoadScelte(uid, ANNO),
+      ]);
+      const rawData = {};
+      rows.forEach(r => { rawData[r.mese] = r.days_data; });
+      // Inizializza mesi mancanti
+      const fullData = {};
+      for (let m=0;m<12;m++) {
+        fullData[m] = rawData[m] || initMonth(ANNO, m, sw);
+      }
+      const migrated = migrateData(fullData, ANNO, sw);
+      setAllData(migrated);
+      setStdWeekState(sw);
+      setGeoSettings(geo);
+      setFlags(fl);
+      setScelte(sc);
+    } catch(e) { console.error(e); }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    loadAll(viewingUserId);
+  }, [viewingUserId]);
+
+  // Admin: carica tutti gli utenti e i flags globali
+  useEffect(() => {
+    if (!isAdmin) return;
+    (async () => {
+      const [users, af] = await Promise.all([dbLoadAllUsers(), dbLoadAllPendingFlags()]);
+      setAllUsers(users);
+      setAllFlags(af);
+    })();
+  }, [isAdmin]);
+
+  // Clock
+  useEffect(() => {
+    const t = setInterval(() => setClock(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // ── Save month ──────────────────────────────────────────────
+  const saveMonth = useCallback(async (mi, data) => {
+    await dbSaveMonth(viewingUserId, ANNO, mi, data);
+  }, [viewingUserId]);
+
+  function setStdWeek(w) {
+    setStdWeekState(w);
+    dbSaveStdWeek(viewingUserId, ANNO, w);
+  }
+
+  // ── Switch utente (solo admin) ──────────────────────────────
+  function switchUser(uid) {
+    const p = allUsers.find(u => u.id === uid);
+    setViewingUserId(uid);
+    setViewingProfile(p);
+    _viewingUserId = uid;
+    _viewingUserProfile = p;
+    setAllData(null);
+    setPage("timbra");
+  }
+
+  const nowStr = () => `${pad(clock.getHours())}:${pad(clock.getMinutes())}`;
+  const todayIdx = now.getDate()-1;
+
+  // ── updateCell ──────────────────────────────────────────────
+  function updateCell(mi, di, field, value) {
+    setAllData(prev => {
+      const md = [...prev[mi]];
+      md[di] = { ...md[di], [field]: value };
+      const newData = { ...prev, [mi]: md };
+      saveMonth(mi, md);
+      return newData;
+    });
+  }
+
+  // ── Timbra ───────────────────────────────────────────────────
+  async function timbra(tipo) {
+    if (!isOwnData) return; // Admin che guarda altro utente non timbra
+    if (geoSettings?.enabled && geoSettings.lat && geoSettings.lon) {
+      setGeoChecking(true); setGeoError(null);
+      try {
+        const pos = await getPosizioneAttuale();
+        const dist = distanzaMetri(pos.lat,pos.lon,geoSettings.lat,geoSettings.lon);
+        setGeoChecking(false);
+        if (dist > geoSettings.raggio) {
+          setGeoError(`Sei a ${Math.round(dist)}m dal luogo di lavoro (max ${geoSettings.raggio}m). Timbratura bloccata.`);
+          return;
+        }
+      } catch(e) { setGeoChecking(false); setGeoError(e); return; }
+    }
+    setGeoError(null);
+    _timbra(tipo);
+  }
+
+  function _timbra(tipo) {
+    const t = nowStr();
+    const tMin = clock.getHours()*60+clock.getMinutes();
+    const slot = getSlotByHour(tMin);
+    const dayIdx = todayIdx;
+    const mi = now.getMonth();
+
+    setAllData(prev => {
+      const md = [...(prev[mi]||[])];
+      if (tipo==="entrata") {
+        const e={...md[dayIdx]};
+        if (slot==="mat"&&!e.mat_in) e.mat_in=t;
+        else if (slot==="pom"&&!e.pom_in) e.pom_in=t;
+        else if (slot==="not"&&!e.not_in) e.not_in=t;
+        else { if (!e.mat_in) e.mat_in=t; else if (!e.pom_in) e.pom_in=t; else if (!e.not_in) e.not_in=t; }
+        md[dayIdx]=e;
+      } else {
+        const yesterdayIdx=dayIdx-1;
+        let handled=false;
+        if (yesterdayIdx>=0) {
+          const ey={...md[yesterdayIdx]};
+          if (ey.not_in&&!ey.not_out) { ey.not_out=t;md[yesterdayIdx]=ey;handled=true; }
+        }
+        if (!handled) {
+          const e={...md[dayIdx]};
+          if (e.not_in&&!e.not_out) e.not_out=t;
+          else if (e.mat_in&&!e.mat_out) e.mat_out=t;
+          else if (e.pom_in&&!e.pom_out) e.pom_out=t;
+          else { if (slot==="mat"&&!e.mat_out) e.mat_out=t; else if (slot==="pom"&&!e.pom_out) e.pom_out=t; else if (!e.pom_out) e.pom_out=t; }
+          md[dayIdx]=e;
+        }
+      }
+      const newData={...prev,[mi]:md};
+      saveMonth(mi, md);
+      return newData;
+    });
+    setLastAction({tipo,time:t,date:now.toLocaleDateString("it-IT")});
+  }
+
+  // ── Flag management ─────────────────────────────────────────
+  async function createFlag(mese, dayIndex, field, currentVal, requestedVal, note) {
+    const {data,error} = await dbCreateFlag(viewingUserId,ANNO,mese,dayIndex,field,currentVal,requestedVal,note);
+    if (!error) {
+      const newFlag = {...data, profiles: {username: viewingProfile?.username||'?'}};
+      setFlags(prev => [newFlag, ...prev]);
+      if (isAdmin) setAllFlags(prev => [newFlag, ...prev]);
+    }
+    return {data,error};
+  }
+
+  async function resolveFlag(flagId, approved, applyChange) {
+    // Applica la modifica se approvata
+    if (approved && applyChange) {
+      const flag = allFlags.find(f=>f.id===flagId);
+      if (flag) {
+        // Carica i dati dell'utente se stiamo gestendo un flag di altro utente
+        if (flag.user_id === viewingUserId && allData) {
+          const md = [...allData[flag.mese]];
+          const entry = {...md[flag.day_index]};
+          let val = flag.requested_val;
+          if (flag.field==='ore_std') { const m=timeToMin(val);val=m!==null?m:0; }
+          entry[flag.field]=val;
+          md[flag.day_index]=entry;
+          const newData={...allData,[flag.mese]:md};
+          setAllData(newData);
+          await saveMonth(flag.mese, md);
+        } else {
+          // Flag di altro utente: carica, modifica, salva
+          const rows = await dbLoadData(flag.user_id, flag.anno);
+          const rawData={};
+          rows.forEach(r=>{rawData[r.mese]=r.days_data;});
+          const sw = await dbLoadStdWeek(flag.user_id, flag.anno);
+          if (!rawData[flag.mese]) rawData[flag.mese]=initMonth(flag.anno,flag.mese,sw);
+          const md=[...rawData[flag.mese]];
+          const entry={...md[flag.day_index]};
+          let val=flag.requested_val;
+          if (flag.field==='ore_std'){const m=timeToMin(val);val=m!==null?m:0;}
+          entry[flag.field]=val;
+          md[flag.day_index]=entry;
+          await dbSaveMonth(flag.user_id,flag.anno,flag.mese,md);
+        }
+      }
+    }
+    // Aggiorna stato flag
+    await supabase.from('change_requests').update({
+      status: approved?'approved':'rejected',
+      resolved_at: new Date().toISOString(),
+      resolved_by: _currentUser.id
+    }).eq('id',flagId);
+    // Rimuovi dalla lista pending
+    setAllFlags(prev=>prev.filter(f=>f.id!==flagId));
+    setFlags(prev=>prev.filter(f=>f.id!==flagId));
+  }
+
+  async function refreshAllFlags() {
+    const af = await dbLoadAllPendingFlags();
+    setAllFlags(af);
+  }
+
+  const todayEntry = allData?.[now.getMonth()]?.[todayIdx];
+
+  if (loading || !allData) {
+    return (
+      <div style={{minHeight:"100vh",background:"#080810",display:"flex",alignItems:"center",
+        justifyContent:"center",flexDirection:"column",gap:12}}>
+        <div style={{color:"#4ade80",fontSize:11,letterSpacing:4}} className="spinner">◌</div>
+        <div style={{color:"#333",fontSize:9,letterSpacing:3}}>CARICAMENTO...</div>
+      </div>
+    );
+  }
+
+  const pendingFlagsCount = isAdmin ? allFlags.length : flags.length;
+
+  return (
+    <div style={{minHeight:"100vh",background:"#080810",color:"#ddd8cc",fontFamily:"'Courier New',monospace"}}>
+      <nav style={{borderBottom:"1px solid #1a1a28",padding:"10px 16px",display:"flex",
+        alignItems:"center",justifyContent:"space-between",position:"sticky",top:0,
+        background:"#080810",zIndex:200,flexWrap:"wrap",gap:8}}>
+        <div style={{display:"flex",alignItems:"center",gap:8}}>
+          <span style={{fontSize:14,fontWeight:900,letterSpacing:3,color:"#4ade80",fontFamily:"'Courier New',monospace"}}>FARMA</span>
+          <span style={{fontSize:14,fontWeight:300,letterSpacing:3,color:"#86efac",fontFamily:"'Courier New',monospace"}}>TIME</span>
+          <span style={{fontSize:7,color:"#1a2e1a",letterSpacing:2,background:"#4ade8022",padding:"1px 5px",marginLeft:4}}>{ANNO}</span>
+          {isAdmin && (
+            <span style={{fontSize:7,color:"#f59e0b",letterSpacing:2,background:"#f59e0b22",
+              padding:"1px 5px",border:"1px solid #f59e0b44"}}>ADMIN</span>
+          )}
+          {!isOwnData && (
+            <span style={{fontSize:7,color:"#818cf8",letterSpacing:1,background:"#818cf822",
+              padding:"1px 6px",border:"1px solid #818cf844"}}>
+              👁 {viewingProfile?.username?.toUpperCase()}
+            </span>
+          )}
+        </div>
+        <div style={{display:"flex",gap:3,flexWrap:"wrap"}}>
+          {["timbra","cartellino","riepilogo","impostazioni"].map(p=>(
+            <NavBtn key={p} active={page===p} onClick={()=>setPage(p)}>
+              {p.toUpperCase()}
+              {p==="impostazioni" && pendingFlagsCount>0 && (
+                <span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",
+                  width:14,height:14,background:"#ef4444",color:"#fff",fontSize:7,fontWeight:"bold",
+                  borderRadius:"50%",marginLeft:4}}>{pendingFlagsCount}</span>
+              )}
+            </NavBtn>
+          ))}
+        </div>
+      </nav>
+
+      {/* Admin: selezione utente */}
+      {isAdmin && allUsers.length>0 && (
+        <div style={{background:"#0a0a12",borderBottom:"1px solid #1a1a28",
+          padding:"6px 16px",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",overflowX:"auto"}}>
+          <span style={{fontSize:7,color:"#444",letterSpacing:2,flexShrink:0}}>UTENTE:</span>
+          {allUsers.map(u=>(
+            <button key={u.id} className={`user-pill${u.id===viewingUserId?' active':''}`}
+              onClick={()=>switchUser(u.id)}>
+              {u.username}{u.role==='admin'?' ★':''}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {page==="timbra" && (
+        <TimbraPage clock={clock} now={now} entry={todayEntry}
+          lastAction={lastAction} onTimbra={timbra}
+          geoError={geoError} geoChecking={geoChecking}
+          currentMonth={currentMonth} setCurrentMonth={setCurrentMonth}
+          isOwnData={isOwnData} />
+      )}
+      {page==="cartellino" && (
+        <CartellinoPage allData={allData} currentMonth={currentMonth}
+          setCurrentMonth={setCurrentMonth} stdWeek={stdWeek}
+          editCell={editCell} setEditCell={setEditCell}
+          editValue={editValue} setEditValue={setEditValue}
+          updateCell={updateCell}
+          canEditDirect={canEditDirect}
+          flags={isAdmin ? allFlags.filter(f=>f.user_id===viewingUserId) : flags}
+          createFlag={createFlag}
+          viewingUserId={viewingUserId}
+          isAdmin={isAdmin}
+          isOwnData={isOwnData} />
+      )}
+      {page==="riepilogo" && (
+        <RiepilogoPage allData={allData} currentMonth={currentMonth}
+          setCurrentMonth={setCurrentMonth} stdWeek={stdWeek}
+          scelte={scelte} setScelte={setScelte}
+          saveScelta={(m,fp,cong)=>dbSaveScelta(viewingUserId,ANNO,m,fp,cong)}
+          canEditDirect={canEditDirect||isOwnData} />
+      )}
+      {page==="impostazioni" && (
+        <ImpostazioniPage stdWeek={stdWeek} setStdWeek={setStdWeek}
+          allData={allData} setAllData={(d)=>{setAllData(d);}}
+          currentMonth={currentMonth} setCurrentMonth={setCurrentMonth}
+          setPage={setPage}
+          geoSettings={geoSettings} setGeoSettings={setGeoSettings}
+          saveGeo={(g)=>{setGeoSettings(g);dbSaveGeo(viewingUserId,g);}}
+          onCambiaAnno={()=>document.dispatchEvent(new CustomEvent('farmatime-back'))}
+          onLogout={()=>window.doLogout()}
+          isAdmin={isAdmin}
+          allFlags={allFlags}
+          flags={flags}
+          resolveFlag={resolveFlag}
+          refreshAllFlags={refreshAllFlags}
+          allUsers={allUsers}
+          currentUser={_currentUser}
+          viewingProfile={viewingProfile}
+          isOwnData={isOwnData}
+          reloadData={()=>loadAll(viewingUserId)} />
+      )}
+    </div>
+  );
+}
+
+// ─── COMPONENTI COMUNI ────────────────────────────────────────
+function NavBtn({active,onClick,children}) {
+  return (
+    <button onClick={onClick} style={{
+      background:active?"#ddd8cc":"transparent",
+      color:active?"#080810":"#444",
+      border:`1px solid ${active?"#ddd8cc":"#1e1e2e"}`,
+      padding:"3px 12px",fontSize:9,letterSpacing:3,cursor:"pointer",
+      fontFamily:"'Courier New',monospace",transition:"all .15s",
+      display:"flex",alignItems:"center"
+    }}>{children}</button>
+  );
+}
+function ABtn({onClick,children}) {
+  return (
+    <button onClick={onClick} style={{background:"transparent",border:"1px solid #1e1e2e",color:"#555",
+      width:24,height:24,cursor:"pointer",fontSize:13,padding:0,
+      display:"flex",alignItems:"center",justifyContent:"center"}}>{children}</button>
+  );
+}
+function MonthNav({current,set,full}) {
+  return (
+    <div style={{display:"flex",alignItems:"center",gap:12}}>
+      <ABtn onClick={()=>set(m=>Math.max(0,m-1))}>‹</ABtn>
+      <span style={{fontSize:full?12:10,letterSpacing:4,color:"#ccc",
+        minWidth:full?180:80,textAlign:"center"}}>
+        {full?`${MESI_F[current]} ${ANNO}`:MESI_S[current]}
+      </span>
+      <ABtn onClick={()=>set(m=>Math.min(11,m+1))}>›</ABtn>
+    </div>
+  );
+}
+function StatBox({label,value,color}) {
+  return (
+    <div style={{textAlign:"center"}}>
+      <div style={{fontSize:8,color:"#444",letterSpacing:1}}>{label}</div>
+      <div style={{fontSize:13,color,fontWeight:"bold"}}>{value}</div>
+    </div>
+  );
+}
+
+// ─── TIMBRA ───────────────────────────────────────────────────────────────────
+function TimbraPage({clock,now,entry,lastAction,onTimbra,currentMonth,setCurrentMonth,geoError,geoChecking,isOwnData}) {
+  const h=pad(clock.getHours()),m=pad(clock.getMinutes()),s=pad(clock.getSeconds());
+  const ore=entry?calcEntry(entry):null;
+  const tMin=clock.getHours()*60+clock.getMinutes();
+  const slot=getSlotByHour(tMin);
+  const slotLabel=slot==="mat"?"MATTINO":slot==="pom"?"POMERIGGIO":"NOTTE";
+  const slotColor=slot==="mat"?"#f59e0b":slot==="pom"?"#34d399":"#818cf8";
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"36px 24px",gap:22}}>
+      <div style={{textAlign:"center"}}>
+        <div style={{fontSize:64,letterSpacing:10,fontWeight:100,lineHeight:1}}>
+          {h}<span style={{animation:"blink 1s step-end infinite"}}>:</span>{m}
+        </div>
+        <div style={{fontSize:11,color:"#3a3a4a",letterSpacing:2,marginTop:6}}>
+          {s}s · {now.toLocaleDateString("it-IT",{weekday:"long",day:"2-digit",month:"long"})}
+        </div>
+        <div style={{marginTop:6,fontSize:9,letterSpacing:3}}>
+          Fascia attiva: <span style={{color:slotColor}}>{slotLabel}</span>
+        </div>
+      </div>
+      <MonthNav current={currentMonth} set={setCurrentMonth}/>
+      {!isOwnData && (
+        <div style={{fontSize:9,color:"#818cf8",letterSpacing:1,padding:"8px 16px",
+          border:"1px solid #818cf833",background:"#0a0a18",textAlign:"center"}}>
+          👁 Modalità visualizzazione — la timbratura agisce sul proprio account
+        </div>
+      )}
+      {geoChecking && (
+        <div style={{fontSize:9,color:"#818cf8",letterSpacing:2,textAlign:"center",
+          padding:"10px 16px",border:"1px solid #818cf833",background:"#0a0a18"}}>
+          ◌ VERIFICA POSIZIONE GPS...
+        </div>
+      )}
+      {geoError && (
+        <div style={{fontSize:9,color:"#ef4444",letterSpacing:1,textAlign:"center",
+          padding:"10px 16px",border:"1px solid #ef444433",background:"#1a0808",maxWidth:320,lineHeight:1.6}}>
+          ⚠ {geoError}
+        </div>
+      )}
+      <div style={{display:"flex",gap:16,opacity:(!isOwnData||geoChecking)?0.4:1,
+        pointerEvents:(!isOwnData||geoChecking)?"none":"auto"}}>
+        <BigBtn color="#22c55e" onClick={()=>onTimbra("entrata")} label="ENTRATA" icon="▶"/>
+        <BigBtn color="#ef4444" onClick={()=>onTimbra("uscita")}  label="USCITA"  icon="◀"/>
+      </div>
+      {lastAction&&(
+        <div style={{fontSize:9,color:"#444",letterSpacing:2,textAlign:"center"}}>
+          Ultima: <span style={{color:lastAction.tipo==="entrata"?"#22c55e":"#ef4444"}}>{lastAction.tipo.toUpperCase()}</span> · {lastAction.time} · {lastAction.date}
+        </div>
+      )}
+      {entry&&(
+        <div style={{border:"1px solid #141420",padding:"14px 20px",minWidth:300}}>
+          <div style={{fontSize:8,letterSpacing:3,color:"#333",marginBottom:8}}>RIEPILOGO OGGI</div>
+          {[["MATTINO",entry.mat_in,entry.mat_out,"#f59e0b"],["POMERIGGIO",entry.pom_in,entry.pom_out,"#34d399"],["NOTTE",entry.not_in,entry.not_out,"#818cf8"]]
+            .filter(([,a,b])=>a||b).map(([l,a,b,c])=>(
+            <div key={l} style={{display:"flex",justifyContent:"space-between",marginBottom:5,gap:12}}>
+              <span style={{fontSize:9,color:c,letterSpacing:1,width:80}}>{l}</span>
+              <span style={{fontSize:11}}>{a||"--:--"}</span>
+              <span style={{color:"#2a2a3a"}}>→</span>
+              <span style={{fontSize:11,color:l==="NOTTE"&&b&&a&&timeToMin(b)<timeToMin(a)?"#818cf8":undefined}}>
+                {b?(l==="NOTTE"&&timeToMin(b)<timeToMin(a)?b+" †":b):"--:--"}
+              </span>
+            </div>
+          ))}
+          {ore&&ore.tot>0&&(
+            <div style={{borderTop:"1px solid #141420",marginTop:8,paddingTop:8,
+              display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:4}}>
+              <StatBox label="TOTALE"   value={minToTime(ore.tot)}    color="#ddd8cc"/>
+              <StatBox label="DIURNE"   value={minToTime(ore.diurno)} color="#f59e0b"/>
+              <StatBox label="NOTTURNE" value={minToTime(ore.nott)}   color="#818cf8"/>
+            </div>
+          )}
+          {entry.not_in&&!entry.not_out&&(
+            <div style={{marginTop:8,fontSize:9,color:"#818cf8",letterSpacing:1,borderTop:"1px solid #1a1a2e",paddingTop:6}}>
+              ↻ Turno notturno in corso — l'uscita verrà registrata qui
+            </div>
+          )}
+        </div>
+      )}
+      <div style={{fontSize:8,color:"#2a2a3a",letterSpacing:1,textAlign:"center",maxWidth:300}}>
+        † = uscita giorno successivo (cross-mezzanotte)
+      </div>
+      <style>{`@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}`}</style>
+    </div>
+  );
+}
+
+function BigBtn({color,onClick,label,icon}) {
+  const [hov,setHov]=useState(false);
+  return (
+    <button onClick={onClick} onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)}
+      style={{width:100,height:100,background:hov?color:"transparent",border:`2px solid ${color}`,
+        color:hov?"#080810":color,cursor:"pointer",display:"flex",flexDirection:"column",
+        alignItems:"center",justifyContent:"center",gap:6,transition:"all .2s",
+        fontFamily:"'Courier New',monospace"}}>
+      <span style={{fontSize:22}}>{icon}</span>
+      <span style={{fontSize:8,letterSpacing:3}}>{label}</span>
+    </button>
+  );
+}
+
+// ─── CARTELLINO ───────────────────────────────────────────────────────────────
+function CartellinoPage({allData,currentMonth,setCurrentMonth,stdWeek,
+  editCell,setEditCell,editValue,setEditValue,updateCell,
+  canEditDirect,flags,createFlag,viewingUserId,isAdmin,isOwnData}) {
+  const md=allData[currentMonth]||[];
+  let tot=0,diur=0,nott=0,cred=0;
+  md.forEach(e=>{const r=calcEntry(e);tot+=r.tot;diur+=r.diurno;nott+=r.nott;cred+=calcCreditoGiorno(e);});
+
+  // Mappa flag per (mese, dayIndex, field)
+  const flagMap = {};
+  flags.forEach(f=>{
+    if (f.mese===currentMonth) {
+      const k=`${f.day_index}__${f.field}`;
+      if (!flagMap[k]) flagMap[k]=[];
+      flagMap[k].push(f);
+    }
+  });
+
+  const [flagModal, setFlagModal] = useState(null); // {di, field, currentVal}
+  const [flagNote, setFlagNote] = useState("");
+  const [flagReqVal, setFlagReqVal] = useState("");
+  const [flagSending, setFlagSending] = useState(false);
+  const [flagMsg, setFlagMsg] = useState(null);
+
+  function startEdit(mi,di,field,val) {
+    setEditCell({mi,di,field});
+    setEditValue(val!==undefined&&val!==null?String(val):"");
+  }
+  function commit() {
+    if (!editCell) return;
+    let val=editValue;
+    if (editCell.field==="ore_std") { const mins=timeToMin(editValue);val=mins!==null?mins:0; }
+    updateCell(editCell.mi,editCell.di,editCell.field,val);
+    setEditCell(null);
+  }
+  function isEd(di,field) { return editCell?.mi===currentMonth&&editCell?.di===di&&editCell?.field===field; }
+
+  // Dipendente: apre modal per richiedere modifica
+  function openFlagModal(di,field,currentVal) {
+    setFlagModal({di,field,currentVal});
+    setFlagReqVal(String(currentVal||""));
+    setFlagNote("");
+    setFlagMsg(null);
+  }
+
+  async function sendFlag() {
+    if (!flagModal||!flagReqVal) return;
+    setFlagSending(true);
+    const {error}=await createFlag(currentMonth,flagModal.di,flagModal.field,flagModal.currentVal,flagReqVal,flagNote);
+    setFlagSending(false);
+    if (error) setFlagMsg({ok:false,msg:error.message});
+    else { setFlagMsg({ok:true,msg:"Richiesta inviata!"}); setTimeout(()=>setFlagModal(null),1200); }
+  }
+
+  function getCellClickHandler(di, field, val, isEditableByRole) {
+    if (isEditableByRole && canEditDirect) return ()=>startEdit(currentMonth,di,field,val);
+    if (isEditableByRole && !canEditDirect) return ()=>startEdit(currentMonth,di,field,val); // C e D: dipendente edita
+    // readonly ma può flaggare
+    if (!isAdmin) return ()=>openFlagModal(di,field,val);
+    return undefined;
+  }
+
+  return (
+    <div style={{padding:"14px 10px",overflowX:"auto",minHeight:"100vh",background:"#080810",width:"100%"}}>
+      {/* Flag modal */}
+      {flagModal&&(
+        <div style={{position:"fixed",inset:0,background:"#000000aa",zIndex:1000,
+          display:"flex",alignItems:"center",justifyContent:"center",padding:24}}>
+          <div style={{background:"#111118",border:"1px solid #2a2a3e",padding:24,maxWidth:340,width:"100%"}}
+            className="fadein">
+            <div style={{fontSize:9,letterSpacing:3,color:"#f59e0b",marginBottom:16}}>
+              🚩 RICHIESTA MODIFICA
+            </div>
+            <div style={{fontSize:9,color:"#6b7280",marginBottom:4,letterSpacing:1}}>CAMPO</div>
+            <div style={{fontSize:11,color:"#ddd8cc",marginBottom:12}}>{flagModal.field.toUpperCase()}</div>
+            <div style={{fontSize:9,color:"#6b7280",marginBottom:4,letterSpacing:1}}>VALORE ATTUALE</div>
+            <div style={{fontSize:11,color:"#9ca3af",marginBottom:12}}>{flagModal.currentVal||"(vuoto)"}</div>
+            <div style={{fontSize:9,color:"#6b7280",marginBottom:4,letterSpacing:1}}>NUOVO VALORE RICHIESTO</div>
+            {(flagModal.field==="col_c"||flagModal.field==="col_d")?(
+              <select value={flagReqVal} onChange={e=>setFlagReqVal(e.target.value)}
+                style={{width:"100%",background:"#0e0e16",color:"#ddd8cc",border:"1px solid #1e1e2e",
+                  fontFamily:"'Courier New',monospace",fontSize:12,padding:"8px",marginBottom:12,outline:"none"}}>
+                {(flagModal.field==="col_c"?TIPI_C:TIPI_D).map(o=><option key={o} value={o}>{o}</option>)}
+              </select>
+            ):(
+              <input value={flagReqVal} onChange={e=>setFlagReqVal(e.target.value)}
+                style={{width:"100%",background:"#0e0e16",color:"#ddd8cc",border:"1px solid #1e1e2e",
+                  fontFamily:"'Courier New',monospace",fontSize:12,padding:"8px",marginBottom:12,outline:"none"}}
+                placeholder="nuovo valore (es. 08:30)"/>
+            )}
+            <div style={{fontSize:9,color:"#6b7280",marginBottom:4,letterSpacing:1}}>NOTE (opzionale)</div>
+            <textarea value={flagNote} onChange={e=>setFlagNote(e.target.value)}
+              style={{width:"100%",background:"#0e0e16",color:"#ddd8cc",border:"1px solid #1e1e2e",
+                fontFamily:"'Courier New',monospace",fontSize:11,padding:"8px",marginBottom:12,
+                outline:"none",resize:"vertical",minHeight:60}}
+              placeholder="Motivo della richiesta..."/>
+            {flagMsg&&(
+              <div style={{fontSize:9,color:flagMsg.ok?"#4ade80":"#ef4444",marginBottom:8,letterSpacing:1}}>
+                {flagMsg.ok?"✓ ":"⚠ "}{flagMsg.msg}
+              </div>
+            )}
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+              <button onClick={sendFlag} disabled={flagSending}
+                style={{padding:"10px",background:"#f59e0b",color:"#000",border:"none",cursor:"pointer",
+                  fontFamily:"'Courier New',monospace",fontSize:9,letterSpacing:2,fontWeight:"bold"}}>
+                {flagSending?"◌ INVIO...":"🚩 INVIA"}
+              </button>
+              <button onClick={()=>setFlagModal(null)}
+                style={{padding:"10px",background:"transparent",color:"#6b7280",
+                  border:"1px solid #2a2a3e",cursor:"pointer",fontFamily:"'Courier New',monospace",fontSize:9}}>
+                ANNULLA
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14,flexWrap:"wrap"}}>
+        <MonthNav current={currentMonth} set={setCurrentMonth} full/>
+        <div style={{marginLeft:"auto",display:"flex",gap:16}}>
+          <StatBox label="TOT ORE"  value={minToTime(tot)}  color="#ddd8cc"/>
+          <StatBox label="DIURNE"   value={minToTime(diur)} color="#f59e0b"/>
+          <StatBox label="NOTTURNE" value={minToTime(nott)} color="#818cf8"/>
+          <StatBox label="CR/DB" value={(cred>0?"+":"")+minToTime(cred)} color={cred>=0?"#22c55e":"#ef4444"}/>
+        </div>
+      </div>
+
+      {!canEditDirect&&(
+        <div style={{fontSize:8,color:"#f59e0b",letterSpacing:1,marginBottom:10,
+          padding:"6px 10px",border:"1px solid #f59e0b33",background:"#f59e0b08",lineHeight:1.6}}>
+          🚩 Clicca su qualsiasi cella per richiedere una modifica. Col. C e D sono modificabili direttamente.
+        </div>
+      )}
+
+      <table style={{borderCollapse:"collapse",fontSize:11,whiteSpace:"nowrap"}}>
+        <thead>
+          <tr>
+            <GH cols={2} label=""/>
+            <GH cols={2} label="NOTE" bg="#111118"/>
+            <GH cols={2} label="MATTINO" bg="#141200"/>
+            <GH cols={2} label="POMERIGGIO" bg="#001414"/>
+            <GH cols={2} label="NOTTE ★" bg="#08081e"/>
+            <GH cols={1} label="TOT ORE" bg="#111"/>
+            <GH cols={1} label="DIURNE" bg="#141000"/>
+            <GH cols={1} label="NOTTURNE" bg="#060618"/>
+            <GH cols={1} label="STD" bg="#111"/>
+            <GH cols={1} label="CR/DB" bg="#081208"/>
+          </tr>
+          <tr style={{borderBottom:"1px solid #141420"}}>
+            {["GG","GIORNO","C","D","MAT IN","MAT OUT","POM IN","POM OUT","NOT IN","NOT OUT †",
+              "ORE TOT","DIURNE","NOTT.","STD","±"].map((h,i)=>(
+              <th key={i} style={{padding:"2px 6px",fontSize:8,color:"#2a2a3a",fontWeight:"normal",
+                textAlign:"center",letterSpacing:1,background:"#0a0a0a"}}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {md.map((e,di)=>{
+            const {tot:etot,nott:enott,diurno:ediurno}=calcEntry(e);
+            const std=getStd(e,stdWeek);
+            const diff=calcCreditoGiorno(e,stdWeek);
+            const dow=GIORNI.indexOf(e.giorno);
+            const isSun=dow===0;
+            const isSat=dow===6;
+            const isFest=isFestivoGiorno(e,ANNO,currentMonth);
+            const rowBg=isSun?"#0f0a00":isFest?"#100a00":"transparent";
+            const dayColor=isSun?"#f59e0b":isFest?"#d97706":isSat?"#6b7280":"#ddd8cc";
+            const nottCross=e.not_out&&e.not_in&&timeToMin(e.not_out)<timeToMin(e.not_in);
+
+            // Flag per questo giorno
+            function hasFlagFor(field) { return !!(flagMap[`${di}__${field}`]?.length); }
+
+            // Determina se una cella è direttamente editabile
+            const colCEditable = true; // sempre editabile (C)
+            const colDEditable = true; // sempre editabile (D)
+            const timeEditable = canEditDirect; // orari: solo admin direttamente
+            const stdEditable  = canEditDirect;
+
+            return (
+              <tr key={di} style={{background:rowBg,borderBottom:"1px solid #0d0d14"}}>
+                <td style={{...TD,color:dayColor,fontWeight:"bold",textAlign:"center",minWidth:22}}>{e.day}</td>
+                <td style={{...TD,color:dayColor,fontSize:9,letterSpacing:1,textTransform:"capitalize",minWidth:70}}>{e.giorno.slice(0,3).toUpperCase()}</td>
+
+                {/* COL C — editabile da dipendente direttamente */}
+                <DropCellFlagged
+                  value={e.col_c} options={TIPI_C}
+                  isEditing={isEd(di,"col_c")} editValue={editValue} setEditValue={setEditValue}
+                  onOpen={()=>startEdit(currentMonth,di,"col_c",e.col_c)} onCommit={commit}
+                  color={e.col_c!=="."?"#f59e0b":"#2a2a3a"} bg="#111118"
+                  hasFlag={hasFlagFor("col_c")}
+                  canEdit={true}
+                  onFlagClick={()=>openFlagModal(di,"col_c",e.col_c)}
+                />
+
+                {/* COL D — editabile da dipendente direttamente */}
+                <DropCellFlagged
+                  value={e.col_d} options={TIPI_D}
+                  isEditing={isEd(di,"col_d")} editValue={editValue} setEditValue={setEditValue}
+                  onOpen={()=>startEdit(currentMonth,di,"col_d",e.col_d)} onCommit={commit}
+                  color={e.col_d!=="."?"#34d399":"#1a2e1a"} bg="#0a1410"
+                  hasFlag={hasFlagFor("col_d")}
+                  canEdit={true}
+                  onFlagClick={()=>openFlagModal(di,"col_d",e.col_d)}
+                />
+
+                {/* Celle orari — admin edit diretto, dipendente → flag */}
+                {[
+                  ["mat_in","#141200","#f59e0b"],["mat_out","#141200","#f59e0b"],
+                  ["pom_in","#001414","#34d399"],["pom_out","#001414","#34d399"],
+                  ["not_in","#08081e","#818cf8"],["not_out","#08081e","#818cf8"],
+                ].map(([field,bg,col])=>(
+                  <TimeCellFlagged key={field}
+                    val={e[field]?e[field]:""} field={field}
+                    isEditing={isEd(di,field)} editValue={editValue} setEditValue={setEditValue}
+                    onOpen={timeEditable?()=>startEdit(currentMonth,di,field,e[field]):()=>openFlagModal(di,field,e[field])}
+                    onCommit={commit} bg={bg} color={col}
+                    suffix={field==="not_out"&&nottCross?"†":undefined}
+                    canEdit={timeEditable}
+                    hasFlag={hasFlagFor(field)}
+                    isAdmin={isAdmin}
+                  />
+                ))}
+
+                <td style={{...TD,background:"#0e0e0e",textAlign:"center",color:etot>0?"#ddd8cc":"#1e1e2e"}}>
+                  {etot>0?minToTime(etot):"──:──"}</td>
+                <td style={{...TD,background:"#100e00",textAlign:"center",color:ediurno>0?"#f59e0b":"#1a1400"}}>
+                  {ediurno>0?minToTime(ediurno):"──:──"}</td>
+                <td style={{...TD,background:"#050510",textAlign:"center",color:enott>0?"#818cf8":"#10101a"}}>
+                  {enott>0?minToTime(enott):"──:──"}</td>
+
+                {/* STD — admin diretto, dipendente → flag */}
+                <TimeCellFlagged
+                  val={minToTime(std)} field="ore_std"
+                  isEditing={isEd(di,"ore_std")} editValue={editValue} setEditValue={setEditValue}
+                  onOpen={stdEditable?()=>startEdit(currentMonth,di,"ore_std",minToTime(std)):()=>openFlagModal(di,"ore_std",minToTime(std))}
+                  onCommit={commit} bg="#0e0e0e" color="#3a3a4a"
+                  canEdit={stdEditable}
+                  hasFlag={hasFlagFor("ore_std")}
+                  isAdmin={isAdmin}
+                />
+
+                <td style={{...TD,background:"#081208",fontWeight:"bold",textAlign:"center",
+                  color:diff>0?"#22c55e":diff<0?"#ef4444":"#1a1a1a"}}>
+                  {diff!==0?(diff>0?"+":"")+minToTime(diff):"──:──"}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr style={{borderTop:"2px solid #202030",background:"#0e0e0e"}}>
+            <td colSpan={10} style={{...TD,color:"#444",fontSize:9,letterSpacing:2}}>TOTALE MESE</td>
+            <td style={{...TD,color:"#ddd8cc",fontWeight:"bold",textAlign:"center"}}>{minToTime(tot)}</td>
+            <td style={{...TD,color:"#f59e0b",fontWeight:"bold",textAlign:"center"}}>{minToTime(diur)}</td>
+            <td style={{...TD,color:"#818cf8",fontWeight:"bold",textAlign:"center"}}>{minToTime(nott)}</td>
+            <td style={TD}/>
+            <td style={{...TD,fontWeight:"bold",textAlign:"center",color:cred>=0?"#22c55e":"#ef4444"}}>
+              {(cred>0?"+":"")+minToTime(cred)}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+      <div style={{marginTop:10,fontSize:8,color:"#2a2a2a",letterSpacing:1}}>
+        ★ Turno NOTTE: l'uscita (†) può essere il giorno successivo.
+        {!canEditDirect&&" · 🚩 = richiesta modifica in attesa · Clicca una cella per richiedere una modifica."}
+        {canEditDirect&&" · Clicca su qualsiasi cella per modificarla."}
+      </div>
+    </div>
+  );
+}
+
+// ── Cell components con flag support ─────────────────────────
+function DropCellFlagged({value,options,isEditing,editValue,setEditValue,onOpen,onCommit,
+  color,bg,hasFlag,canEdit,onFlagClick}) {
+  const wrapRef=useRef(null);
+  useEffect(()=>{
+    if (!isEditing) return;
+    const h=ev=>{if(wrapRef.current&&!wrapRef.current.contains(ev.target))onCommit();};
+    setTimeout(()=>document.addEventListener("mousedown",h),0);
+    return ()=>document.removeEventListener("mousedown",h);
+  },[isEditing]);
+
+  if (isEditing) {
+    return (
+      <td style={{...TD,background:bg,padding:"2px 4px",verticalAlign:"top"}} ref={wrapRef}>
+        <select value={options.includes(editValue)?editValue:options[0]}
+          onChange={e=>setEditValue(e.target.value)} autoFocus
+          style={{background:"#1a1a28",color:"#ddd8cc",border:"1px solid #383850",
+            fontSize:10,fontFamily:"'Courier New',monospace",cursor:"pointer",
+            outline:"none",padding:"2px 3px",width:"100%",display:"block"}}>
+          {options.map(o=><option key={o} value={o}>{o}</option>)}
+        </select>
+        <div style={{display:"flex",gap:3,marginTop:3}}>
+          <button onMouseDown={e=>{e.preventDefault();onCommit();}}
+            style={{flex:1,background:"#22c55e20",color:"#22c55e",border:"1px solid #22c55e30",
+              fontSize:9,cursor:"pointer",padding:"2px 0",fontFamily:"'Courier New',monospace"}}>OK</button>
+        </div>
+      </td>
+    );
+  }
+  return (
+    <td style={{...TD,background:bg,cursor:"pointer",textAlign:"center",userSelect:"none",position:"relative"}}
+      onClick={onOpen}>
+      <span style={{color,fontSize:10}}>{value||"·"}</span>
+      {hasFlag&&<span className="flag-badge" title="Richiesta in attesa">🚩</span>}
+    </td>
+  );
+}
+
+function TimeCellFlagged({val,field,isEditing,editValue,setEditValue,onOpen,onCommit,
+  bg,color,suffix,canEdit,hasFlag,isAdmin}) {
+  const ref=useRef(null);
+  useEffect(()=>{if(isEditing&&ref.current)ref.current.focus();},[isEditing]);
+  if (isEditing) {
+    return (
+      <td style={{...TD,background:bg||"#0e0e0e",padding:"2px 4px"}}>
+        <input ref={ref} type="time" value={editValue||""}
+          onChange={e=>setEditValue(e.target.value)} onBlur={onCommit}
+          onKeyDown={e=>{if(e.key==="Enter")onCommit();}}
+          style={{background:"#1a1a28",color:"#ddd8cc",border:"1px solid #383850",
+            padding:"1px 3px",fontSize:10,fontFamily:"'Courier New',monospace",width:64,outline:"none"}}/>
+      </td>
+    );
+  }
+  return (
+    <td style={{...TD,background:bg||"#0e0e0e",cursor:"pointer",textAlign:"center",position:"relative",
+      opacity:(!canEdit&&!isAdmin)?0.8:1}}
+      onClick={onOpen}
+      title={!canEdit?"Clicca per richiedere modifica":undefined}>
+      <span style={{color:val?(color||"#ddd8cc"):"#1a1a2a",fontSize:11}}>
+        {val||"──:──"}{suffix&&val?<sup style={{fontSize:7,color:"#a78bfa",marginLeft:1}}>{suffix}</sup>:""}
+      </span>
+      {hasFlag&&<span className="flag-badge" title="Richiesta in attesa">🚩</span>}
+      {!canEdit&&!isAdmin&&<span style={{position:"absolute",top:1,right:1,fontSize:6,color:"#444"}}>✎</span>}
+    </td>
+  );
+}
+
+function GH({cols,label,bg="transparent"}) {
+  return (
+    <th colSpan={cols} style={{padding:"3px 6px",fontSize:8,letterSpacing:2,color:"#444",
+      background:bg,textAlign:"center",fontWeight:"normal",borderBottom:"1px solid #141420"}}>{label}</th>
+  );
+}
+const TD={padding:"4px 6px",verticalAlign:"middle"};
+
+// ─── RIEPILOGO ────────────────────────────────────────────────────────────────
+function scomponiCreditoStraord(rm,creditoNetto) {
+  const totStraord=rm.diurnoDomenicale+rm.diurnoFestivo+rm.nottDomenicale+rm.nottFestivo+rm.diurnoFeriale+rm.nottFeriale;
+  if (totStraord===0||creditoNetto<=0) return null;
+  const prop=(cat)=>totStraord>0?Math.round(creditoNetto*cat/totStraord):0;
+  return {
+    diurnoDomenicale:prop(rm.diurnoDomenicale),diurnoFestivo:prop(rm.diurnoFestivo),
+    nottDomenicale:prop(rm.nottDomenicale),nottFestivo:prop(rm.nottFestivo),
+    diurnoFeriale:prop(rm.diurnoFeriale),nottFeriale:prop(rm.nottFeriale),
+    diurnoDoppio:prop(rm.diurnoDoppio),nottDoppio:prop(rm.nottDoppio),
+  };
+}
+
+function RiepilogoPage({allData,currentMonth,setCurrentMonth,stdWeek,scelte,setScelte,saveScelta,canEditDirect}) {
+  const rMesi={};
+  for (let m=0;m<12;m++) rMesi[m]=calcRiepilogo(allData[m]||[],ANNO,m,stdWeek);
+  const r=rMesi[currentMonth];
+
+  const fpDisp=r.feriePrese-r.permessiPresi-r.congediPresi;
+  const permDisp=r.permessiPresi;
+  const congDisp=r.congediPresi;
+  const fpPermDisp=fpDisp+permDisp;
+
+  const scelteMese=scelte[currentMonth]??{fp:0,cong:0};
+  const sceltaFP=r.credito>0?Math.min(scelteMese.fp??0,Math.min(fpPermDisp,r.credito)):0;
+  const sceltaCong=r.credito>0?Math.min(scelteMese.cong??0,Math.min(congDisp,Math.max(0,r.credito-sceltaFP))):0;
+  const sceltaMese=sceltaFP+sceltaCong;
+  const straordMese=r.credito-sceltaMese;
+
+  function getSc(m) {
+    const rm=rMesi[m]; if (rm.credito<=0) return 0;
+    const sm=scelte[m]??{fp:0,cong:0};
+    const fpP=rm.feriePrese-rm.permessiPresi-rm.congediPresi+rm.permessiPresi;
+    const sFP=Math.min(sm.fp??0,Math.min(fpP,rm.credito));
+    const sCong=Math.min(sm.cong??0,Math.min(rm.congediPresi,Math.max(0,rm.credito-sFP)));
+    return sFP+sCong;
+  }
+  let bancaAnnuale=0;
+  for (let m=0;m<12;m++) bancaAnnuale+=rMesi[m].credito-getSc(m);
+
+  let annFPTot=0,annFPResidue=0,annCongTot=0,annCongResidue=0;
+  for (let m=0;m<12;m++) {
+    const rm=rMesi[m],sm=scelte[m]??{fp:0,cong:0};
+    const fpPure=rm.feriePrese-rm.permessiPresi-rm.congediPresi;
+    const fpPermTot=fpPure+rm.permessiPresi;
+    const sFP=rm.credito>0?Math.min(sm.fp??0,Math.min(fpPermTot,rm.credito)):0;
+    const sCong=rm.credito>0?Math.min(sm.cong??0,Math.min(rm.congediPresi,Math.max(0,rm.credito-sFP))):0;
+    annFPTot+=fpPermTot;annFPResidue+=Math.max(0,fpPermTot-sFP);
+    annCongTot+=rm.congediPresi;annCongResidue+=Math.max(0,rm.congediPresi-sCong);
+  }
+  const rmAnn={
+    diurnoDomenicale:Object.values(rMesi).reduce((s,rm)=>s+rm.diurnoDomenicale,0),
+    diurnoFestivo:Object.values(rMesi).reduce((s,rm)=>s+rm.diurnoFestivo,0),
+    nottDomenicale:Object.values(rMesi).reduce((s,rm)=>s+rm.nottDomenicale,0),
+    nottFestivo:Object.values(rMesi).reduce((s,rm)=>s+rm.nottFestivo,0),
+    diurnoFeriale:Object.values(rMesi).reduce((s,rm)=>s+rm.diurnoFeriale,0),
+    nottFeriale:Object.values(rMesi).reduce((s,rm)=>s+rm.nottFeriale,0),
+    diurnoDoppio:Object.values(rMesi).reduce((s,rm)=>s+rm.diurnoDoppio,0),
+    nottDoppio:Object.values(rMesi).reduce((s,rm)=>s+rm.nottDoppio,0),
+  };
+  const straordAnn=scomponiCreditoStraord(rmAnn,Math.max(0,bancaAnnuale));
+  const creditoColor=straordMese>=0?"#16a34a":"#dc2626";
+  const bancaColor=bancaAnnuale>=0?"#16a34a":"#dc2626";
+
+  function handleSceltaFP(v) {
+    const newS={...scelteMese,fp:v};
+    setScelte(p=>({...p,[currentMonth]:newS}));
+    saveScelta(currentMonth,v,scelteMese.cong??0);
+  }
+  function handleSceltaCong(v) {
+    const newS={...scelteMese,cong:v};
+    setScelte(p=>({...p,[currentMonth]:newS}));
+    saveScelta(currentMonth,scelteMese.fp??0,v);
+  }
+
+  return (
+    <div style={{minHeight:"100vh",background:"#f5f4f0",color:"#1a1a1a",fontFamily:"'Courier New',monospace",padding:"20px 16px"}}>
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:24}}>
+        <RBtn onClick={()=>setCurrentMonth(m=>Math.max(0,m-1))}>‹</RBtn>
+        <span style={{fontSize:13,letterSpacing:4,color:"#1a1a1a",minWidth:200,fontWeight:"bold"}}>
+          {MESI_F[currentMonth]} {ANNO}</span>
+        <RBtn onClick={()=>setCurrentMonth(m=>Math.min(11,m+1))}>›</RBtn>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(310px,1fr))",gap:14,maxWidth:940}}>
+
+        <LBlock title="ORE LAVORATE" accent="#1d4ed8">
+          <LRow label="Totale ore mese" value={minToTime(r.totOre)} color="#1d4ed8" big/>
+          <LDivider/>
+          <LRow label="Ore diurne" value={minToTime(r.diurno)} color="#92400e"/>
+          {r.diurnoFeriale>0&&<LRow label="· feriale" value={minToTime(r.diurnoFeriale)} color="#b45309" indent/>}
+          {r.diurnoDomenicale>0&&<LRow label="· domenicale" value={minToTime(r.diurnoDomenicale)} color="#b45309" indent/>}
+          {r.diurnoDoppio>0&&<LRow label="  ↳ di cui fest. doppia" value={minToTime(r.diurnoDoppio)} color="#dc2626" indent/>}
+          {r.diurnoFestivo>0&&<LRow label="· festivo (non dom.)" value={minToTime(r.diurnoFestivo)} color="#b45309" indent/>}
+          <LDivider/>
+          <LRow label="Ore notturne" value={minToTime(r.notturno)} color="#4338ca"/>
+          {r.nottFeriale>0&&<LRow label="· feriale" value={minToTime(r.nottFeriale)} color="#6d28d9" indent/>}
+          {r.nottDomenicale>0&&<LRow label="· domenicale" value={minToTime(r.nottDomenicale)} color="#6d28d9" indent/>}
+          {r.nottDoppio>0&&<LRow label="  ↳ di cui fest. doppia" value={minToTime(r.nottDoppio)} color="#dc2626" indent/>}
+          {r.nottFestivo>0&&<LRow label="· festivo (non dom.)" value={minToTime(r.nottFestivo)} color="#6d28d9" indent/>}
+          {(r.diurnoDoppio+r.nottDoppio)>0&&<><LDivider/><LRow label="Festività doppia (tot.)" bold value={minToTime(r.diurnoDoppio+r.nottDoppio)} color="#dc2626"/></>}
+        </LBlock>
+
+        <LBlock title="ASSENZE E PERMESSI" accent="#0f766e">
+          <LRow label="Permessi"        value={minToTime(r.permessi)} color="#0f766e"/>
+          <LRow label="Ferie"           value={minToTime(r.ferie)}    color="#0f766e"/>
+          <LRow label="Congedo parent." value={minToTime(r.congedo)}  color="#0f766e"/>
+          <LRow label="L104"            value={minToTime(r.l104)}     color="#0f766e"/>
+          <LRow label="Malattia"        value={minToTime(r.malattia)} color="#b91c1c"/>
+          <LDivider/>
+          <LRow label="Buoni pasto maturati" value={`${r.buoniPasto}`} color="#92400e"/>
+          {r.ecmBonus>0&&<LRow label="Bonus credito ECM" value={`+${minToTime(r.ecmBonus)}`} color="#16a34a"/>}
+        </LBlock>
+
+        <LBlock title="CREDITO / DEBITO ORE" accent={creditoColor}>
+          <LRow label="Credito lordo mese" value={(r.credito>0?"+":"")+minToTime(r.credito)} color="#6b7280"/>
+          {sceltaFP>0&&<LRow label="Ferie/perm. usate a rid." value={"-"+minToTime(sceltaFP)} color="#0f766e" indent/>}
+          {sceltaCong>0&&<LRow label="Congedo usato a rid." value={"-"+minToTime(sceltaCong)} color="#7c3aed" indent/>}
+          <LRow label="Straordinario da busta paga"
+            value={(straordMese>0?"+":"")+minToTime(straordMese)} color={creditoColor} big/>
+          <LDivider/>
+          <LRow label="Totale straord. da pagare (anno)"
+            value={(bancaAnnuale>0?"+":"")+minToTime(bancaAnnuale)} color={bancaColor}/>
+          <LDivider/>
+          <div style={{fontSize:8,letterSpacing:2,color:"#999",marginBottom:8}}>ANDAMENTO MENSILE</div>
+          <div style={{display:"flex",gap:3,alignItems:"flex-end",height:52}}>
+            {MESI_S.map((ms,i)=>{
+              const rm_bar=calcRiepilogo(allData[i]||[],ANNO,i,stdWeek);
+              let mc=rm_bar.credito;
+              const maxVal=Math.max(240,...Array.from({length:12},(_,j)=>Math.abs(calcRiepilogo(allData[j]||[],ANNO,j,stdWeek).credito)));
+              const hPx=maxVal>0?Math.round(Math.abs(mc)/maxVal*44):0;
+              const isPos=mc>=0;
+              return (
+                <div key={i} style={{display:"flex",flexDirection:"column",alignItems:"center",flex:1,cursor:"default"}}
+                  title={`${MESI_F[i]}: ${mc>0?"+":""}${minToTime(mc)}`}>
+                  <div style={{width:"100%",height:hPx,minHeight:1,
+                    background:i===currentMonth?(isPos?"#16a34a":"#dc2626"):(isPos?"#bbf7d0":"#fecaca"),
+                    marginTop:`${44-hPx}px`}}/>
+                  <div style={{fontSize:6,color:i===currentMonth?"#374151":"#9ca3af",marginTop:2,letterSpacing:0.5}}>
+                    {ms}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {bancaAnnuale>0&&straordAnn&&(
+            <>
+              <div style={{fontSize:8,color:"#9ca3af",letterSpacing:2,marginBottom:8,borderTop:"1px solid #f3f4f6",paddingTop:10}}>
+                STRAORDINARI DA PAGARE (CREDITO NETTO {minToTime(bancaAnnuale)})
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr auto",gap:"3px 12px"}}>
+                {[
+                  ["Diurno feriale",straordAnn.diurnoFeriale,"#92400e",false],
+                  ["Diurno domenicale",straordAnn.diurnoDomenicale,"#b45309",false],
+                  straordAnn.diurnoDoppio>0&&["↳ festività doppia (diurno)",straordAnn.diurnoDoppio,"#dc2626",true],
+                  straordAnn.diurnoFestivo>0&&["Diurno festivo (non dom.)",straordAnn.diurnoFestivo,"#b45309",false],
+                  ["Notturno feriale",straordAnn.nottFeriale,"#4338ca",false],
+                  ["Notturno domenicale",straordAnn.nottDomenicale,"#6d28d9",false],
+                  straordAnn.nottDoppio>0&&["↳ festività doppia (notturno)",straordAnn.nottDoppio,"#dc2626",true],
+                  straordAnn.nottFestivo>0&&["Notturno festivo (non dom.)",straordAnn.nottFestivo,"#6d28d9",false],
+                ].filter(Boolean).filter(([,v])=>v>0).map(([label,val,col,indent])=>(
+                  <React.Fragment key={label}>
+                    <span style={{fontSize:9,color:indent?"#dc2626":"#6b7280",fontWeight:indent?"bold":"normal",paddingLeft:indent?10:0}}>{label}</span>
+                    <span style={{fontSize:9,color:col,fontWeight:"bold",textAlign:"right"}}>{minToTime(val)}</span>
+                  </React.Fragment>
+                ))}
+              </div>
+              <div style={{marginTop:8,padding:"6px 10px",background:"#f0fdf4",border:"1px solid #bbf7d0",display:"flex",justifyContent:"space-between"}}>
+                <span style={{fontSize:9,color:"#374151",fontWeight:"bold"}}>TOTALE DA PAGARE</span>
+                <span style={{fontSize:13,color:"#16a34a",fontWeight:"bold"}}>{minToTime(bancaAnnuale)}</span>
+              </div>
+            </>
+          )}
+          {(annFPTot+annCongTot)>0&&(
+            <div style={{marginTop:10,padding:"8px 10px",background:"#eff6ff",border:"1px solid #bfdbfe",fontSize:9}}>
+              <div style={{color:"#1d4ed8",fontWeight:"bold",marginBottom:8,letterSpacing:1}}>
+                RIEPILOGO FERIE / PERMESSI / CONGEDO (ANNO)
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:annCongTot>0?"1fr 1fr":"1fr",gap:8,marginBottom:8}}>
+                {annFPTot>0&&(
+                  <div style={{background:"#fff",border:"1px solid #bfdbfe",padding:"7px 10px",borderRadius:2}}>
+                    <div style={{fontSize:7,color:"#0f766e",letterSpacing:1,fontWeight:"bold",marginBottom:2}}>FERIE + PERMESSI</div>
+                    <div style={{fontSize:13,fontWeight:"bold",color:"#0f766e"}}>{minToTime(annFPTot)}</div>
+                    <div style={{display:"flex",justifyContent:"space-between",marginTop:4}}>
+                      <span style={{fontSize:8,color:"#6b7280"}}>usati a rid. credito</span>
+                      <span style={{fontSize:8,color:"#6d28d9",fontWeight:"bold"}}>{annFPTot-annFPResidue>0?"-"+minToTime(annFPTot-annFPResidue):"─"}</span>
+                    </div>
+                    <div style={{display:"flex",justifyContent:"space-between",marginTop:3,paddingTop:3,borderTop:"1px solid #e0e7ff"}}>
+                      <span style={{fontSize:8,color:"#374151",fontWeight:"bold"}}>disponibili</span>
+                      <span style={{fontSize:10,color:"#0f766e",fontWeight:"bold"}}>{minToTime(annFPResidue)}</span>
+                    </div>
+                  </div>
+                )}
+                {annCongTot>0&&(
+                  <div style={{background:"#fff",border:"1px solid #ede9fe",padding:"7px 10px",borderRadius:2}}>
+                    <div style={{fontSize:7,color:"#7c3aed",letterSpacing:1,fontWeight:"bold",marginBottom:2}}>CONGEDO PARENTALE</div>
+                    <div style={{fontSize:13,fontWeight:"bold",color:"#7c3aed"}}>{minToTime(annCongTot)}</div>
+                    <div style={{display:"flex",justifyContent:"space-between",marginTop:4}}>
+                      <span style={{fontSize:8,color:"#6b7280"}}>usato a rid. credito</span>
+                      <span style={{fontSize:8,color:"#6d28d9",fontWeight:"bold"}}>{annCongTot-annCongResidue>0?"-"+minToTime(annCongTot-annCongResidue):"─"}</span>
+                    </div>
+                    <div style={{display:"flex",justifyContent:"space-between",marginTop:3,paddingTop:3,borderTop:"1px solid #ede9fe"}}>
+                      <span style={{fontSize:8,color:"#374151",fontWeight:"bold"}}>disponibili</span>
+                      <span style={{fontSize:10,color:"#7c3aed",fontWeight:"bold"}}>{minToTime(annCongResidue)}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </LBlock>
+
+        {/* Gestione credito */}
+        {r.credito>0&&r.feriePrese>0&&(
+          <GestioneStraordModule
+            credito={r.credito} fpPermDisp={fpPermDisp}
+            feriePure={fpDisp} permessi={permDisp} congedo={congDisp}
+            sceltaFP={sceltaFP} sceltaCong={sceltaCong}
+            onSceltaFP={canEditDirect?handleSceltaFP:undefined}
+            onSceltaCong={canEditDirect?handleSceltaCong:undefined}
+            rmMese={r} readOnly={!canEditDirect}/>
+        )}
+
+        {straordMese<0&&(()=>{
+          const debAss=Math.abs(r.credito);
+          const g8=Math.floor(debAss/480),r8=debAss%480,g4=Math.floor(debAss/240),r4=debAss%240;
+          return (
+            <LBlock title="COMPENSAZIONE DEBITO MENSILE" accent="#f59e0b">
+              <div style={{background:"#fffbeb",border:"1px solid #fde68a",padding:"10px 12px",marginBottom:12,borderRadius:2}}>
+                <div style={{fontSize:9,color:"#92400e",letterSpacing:1,marginBottom:4}}>DEBITO MESE DA COPRIRE</div>
+                <div style={{fontSize:20,color:"#d97706",fontWeight:"bold"}}>-{minToTime(debAss)}</div>
+              </div>
+              <div style={{fontSize:9,color:"#9ca3af",letterSpacing:1,marginBottom:8}}>OPZIONI DI COPERTURA</div>
+              <div style={{display:"grid",gap:6}}>
+                <CoperturaBadge label="Giornate intere (8h)" count={g8} residuo={r8} color="#d97706"/>
+                <CoperturaBadge label="Mezze giornate (4h)" count={g4} residuo={r4} color="#d97706"/>
+                <CoperturaBadge label="Ore singole" count={Math.ceil(debAss/60)} unit="ore" color="#92400e"/>
+              </div>
+            </LBlock>
+          );
+        })()}
+
+        {bancaAnnuale<0&&(()=>{
+          const debAss=Math.abs(bancaAnnuale);
+          const g8=Math.floor(debAss/480),r8=debAss%480,g4=Math.floor(debAss/240),r4=debAss%240;
+          return (
+            <LBlock title="COMPENSAZIONE DEBITO ANNUALE" accent="#dc2626">
+              <div style={{background:"#fef2f2",border:"1px solid #fecaca",padding:"10px 12px",marginBottom:12,borderRadius:2}}>
+                <div style={{fontSize:9,color:"#991b1b",letterSpacing:1,marginBottom:4}}>DEBITO ANNUALE DA COPRIRE</div>
+                <div style={{fontSize:20,color:"#dc2626",fontWeight:"bold"}}>-{minToTime(debAss)}</div>
+              </div>
+              <div style={{display:"grid",gap:6}}>
+                <CoperturaBadge label="Giornate intere (8h)" count={g8} residuo={r8} color="#1d4ed8"/>
+                <CoperturaBadge label="Mezze giornate (4h)" count={g4} residuo={r4} color="#0f766e"/>
+                <CoperturaBadge label="Ore singole" count={Math.ceil(debAss/60)} unit="ore" color="#92400e"/>
+              </div>
+              <LDivider/>
+              <div style={{fontSize:9,color:"#6b7280",lineHeight:1.5}}>Ferie/permessi usati riducono il debito.</div>
+            </LBlock>
+          );
+        })()}
+      </div>
+    </div>
+  );
+}
+
+// Riepilogo sub-components
+function SliderFP({label,accent,max,value,onChange,readOnly}) {
+  const pct=max>0?Math.round((value/max)*100):0;
+  return (
+    <div style={{marginBottom:12}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:5}}>
+        <span style={{fontSize:8,color:"#374151",fontWeight:"bold",letterSpacing:1}}>{label}</span>
+        <span style={{fontSize:9,color:accent,fontWeight:"bold"}}>{minToTime(value)} <span style={{color:"#9ca3af",fontSize:8}}>({pct}%)</span></span>
+      </div>
+      <div style={{display:"flex",justifyContent:"space-between",fontSize:7,color:"#9ca3af",letterSpacing:1,marginBottom:3}}>
+        <span>PAGO TUTTO</span><span>USO TUTTO</span>
+      </div>
+      <input type="range" min={0} max={max} step={15} value={value}
+        onChange={readOnly?undefined:e=>onChange(+e.target.value)}
+        disabled={readOnly}
+        style={{width:"100%",accentColor:accent,opacity:readOnly?0.5:1}}/>
+      <div style={{display:"flex",justifyContent:"space-between",fontSize:7,color:"#9ca3af",marginTop:2}}>
+        <span>{minToTime(0)}</span><span>{minToTime(max)}</span>
+      </div>
+    </div>
+  );
+}
+
+function GestioneStraordModule({credito,fpPermDisp,feriePure,permessi,congedo,sceltaFP,sceltaCong,onSceltaFP,onSceltaCong,rmMese,readOnly}) {
+  const straordDaPagare=credito-sceltaFP-sceltaCong;
+  const maxCong=congedo>0?Math.min(congedo,Math.max(0,credito-sceltaFP)):0;
+  const fpPermTot=fpPermDisp;
+  const scFerie=fpPermTot>0?Math.round(sceltaFP*feriePure/fpPermTot):0;
+  const scPermessi=fpPermTot>0?Math.round(sceltaFP*permessi/fpPermTot):0;
+  const ferieConservate=feriePure-scFerie,permessiConservati=permessi-scPermessi,congConservato=congedo-sceltaCong;
+  const sdPagato=scomponiCreditoStraord(rmMese,Math.max(0,straordDaPagare));
+
+  return (
+    <LBlock title="GESTIONE CREDITO: STRAORDINARIO VS ASSENZE" accent="#6d28d9">
+      <div style={{background:"#f5f3ff",border:"1px solid #ddd6fe",padding:"8px 12px",marginBottom:12,borderRadius:2,
+        display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div>
+          <div style={{fontSize:8,color:"#6b7280",letterSpacing:1}}>CREDITO MESE</div>
+          <div style={{fontSize:18,fontWeight:"bold",color:"#16a34a"}}>+{minToTime(credito)}</div>
+        </div>
+        <div style={{fontSize:18,color:"#9ca3af"}}>→</div>
+        <div style={{textAlign:"right",background:straordDaPagare>0?"#f0fdf4":"#fafafa",
+          border:"1px solid #bbf7d0",padding:"6px 12px",borderRadius:2}}>
+          <div style={{fontSize:8,color:"#6b7280",letterSpacing:1}}>STRAORD. DA PAGARE</div>
+          <div style={{fontSize:18,fontWeight:"bold",color:straordDaPagare>0?"#16a34a":"#374151"}}>
+            {straordDaPagare>0?"+"+minToTime(straordDaPagare):"00:00"}
+          </div>
+        </div>
+      </div>
+      {fpPermDisp>0&&<SliderFP label={"FERIE / PERMESSI  ("+minToTime(fpPermDisp)+" disponibili)"} accent="#0f766e" max={Math.min(fpPermDisp,credito)} value={sceltaFP} onChange={onSceltaFP||((v)=>{})} readOnly={readOnly}/>}
+      {congedo>0&&<SliderFP label={"CONGEDO PARENTALE  ("+minToTime(congedo)+" disponibile)"} accent="#7c3aed" max={maxCong} value={sceltaCong} onChange={onSceltaCong||((v)=>{})} readOnly={readOnly}/>}
+      <div style={{display:"grid",gridTemplateColumns:congedo>0?"1fr 1fr 1fr":"1fr 1fr",gap:6,marginBottom:10,marginTop:4}}>
+        {[["Ferie conservate",ferieConservate,"#0f766e",feriePure>0],["Permessi conservati",permessiConservati,"#0f766e",permessi>0],["Congedo conservato",congConservato,"#7c3aed",congedo>0]]
+          .filter(([,,,show])=>show).map(([lbl,val,col])=>(
+          <div key={lbl} style={{background:"#f9fafb",border:"1px solid #e5e7eb",padding:"6px 8px",borderRadius:2}}>
+            <div style={{fontSize:7,color:"#6b7280",letterSpacing:1,marginBottom:3}}>{lbl.toUpperCase()}</div>
+            <div style={{fontSize:14,fontWeight:"bold",color:val>0?col:"#9ca3af"}}>{val>0?minToTime(val):"─"}</div>
+          </div>
+        ))}
+      </div>
+      {sdPagato&&straordDaPagare>0&&(<><LDivider/><div style={{fontSize:8,color:"#9ca3af",letterSpacing:2,marginBottom:6}}>SCOMPOSIZIONE STRAORDINARI</div><StraordGrid sd={sdPagato} totale={straordDaPagare}/></>)}
+    </LBlock>
+  );
+}
+
+function StraordGrid({sd,totale}) {
+  if (!sd) return null;
+  const rows=[];
+  if (sd.diurnoFeriale>0) rows.push(["Diurno feriale",sd.diurnoFeriale,"#92400e",false]);
+  if (sd.diurnoDomenicale>0) { rows.push(["Diurno domenicale",sd.diurnoDomenicale,"#b45309",false]); if (sd.diurnoDoppio>0) rows.push(["↳ di cui festività doppia",sd.diurnoDoppio,"#dc2626",true]); }
+  if (sd.diurnoFestivo>0) rows.push(["Diurno festivo (non domenicale)",sd.diurnoFestivo,"#b45309",false]);
+  if (sd.nottFeriale>0) rows.push(["Notturno feriale",sd.nottFeriale,"#4338ca",false]);
+  if (sd.nottDomenicale>0) { rows.push(["Notturno domenicale",sd.nottDomenicale,"#6d28d9",false]); if (sd.nottDoppio>0) rows.push(["↳ di cui festività doppia",sd.nottDoppio,"#dc2626",true]); }
+  if (sd.nottFestivo>0) rows.push(["Notturno festivo (non domenicale)",sd.nottFestivo,"#6d28d9",false]);
+  return (
+    <>
+      <div style={{display:"grid",gridTemplateColumns:"1fr auto",gap:"3px 12px",marginBottom:8}}>
+        {rows.map(([lbl,val,col,indent])=>[
+          <span key={lbl+"l"} style={{fontSize:9,color:indent?"#dc2626":"#6b7280",fontWeight:indent?"bold":"normal",paddingLeft:indent?12:0}}>{lbl}</span>,
+          <span key={lbl+"v"} style={{fontSize:9,color:col,fontWeight:"bold",textAlign:"right"}}>{minToTime(val)}</span>
+        ])}
+      </div>
+      <div style={{display:"flex",justifyContent:"space-between",padding:"6px 10px",background:"#f0fdf4",border:"1px solid #bbf7d0"}}>
+        <span style={{fontSize:9,color:"#374151",fontWeight:"bold"}}>TOTALE DA PAGARE</span>
+        <span style={{fontSize:13,color:"#16a34a",fontWeight:"bold"}}>+{minToTime(totale)}</span>
+      </div>
+    </>
+  );
+}
+
+function CoperturaBadge({label,count,residuo,unit="gg",color}) {
+  return (
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",
+      background:"#f9fafb",border:"1px solid #e5e7eb",padding:"6px 10px"}}>
+      <span style={{fontSize:10,color:"#374151"}}>{label}</span>
+      <div style={{textAlign:"right"}}>
+        <span style={{fontSize:13,fontWeight:"bold",color}}>{count} {unit}</span>
+        {residuo>0&&<span style={{fontSize:9,color:"#9ca3af",marginLeft:4}}>+ {minToTime(residuo)}</span>}
+      </div>
+    </div>
+  );
+}
+
+function RBtn({onClick,children}) {
+  return (
+    <button onClick={onClick} style={{background:"#e8e6df",border:"1px solid #d1cfc8",color:"#374151",
+      width:26,height:26,cursor:"pointer",fontSize:14,padding:0,display:"flex",alignItems:"center",justifyContent:"center"}}>
+      {children}
+    </button>
+  );
+}
+function LBlock({title,accent="#1d4ed8",children}) {
+  return (
+    <div style={{background:"#ffffff",border:"1px solid #e5e7eb",borderTop:`3px solid ${accent}`,
+      padding:"16px 18px",boxShadow:"0 1px 4px rgba(0,0,0,0.06)"}}>
+      <div style={{fontSize:9,letterSpacing:3,color:"#9ca3af",marginBottom:12,textTransform:"uppercase"}}>{title}</div>
+      {children}
+    </div>
+  );
+}
+function LDivider() { return <div style={{height:1,background:"#f3f4f6",margin:"8px 0"}}/>; }
+function LRow({label,value,color="#1a1a1a",big,indent,bold}) {
+  return (
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:indent?3:6,paddingLeft:indent?14:0}}>
+      <span style={{fontSize:indent?9:10,color:indent?"#9ca3af":bold?"#1a1a1a":"#6b7280",
+        letterSpacing:indent?0:0.5,fontWeight:bold?"bold":"normal"}}>{label}</span>
+      <span style={{fontSize:big?17:11,color,fontWeight:big||bold?"bold":"600",fontVariantNumeric:"tabular-nums"}}>{value}</span>
+    </div>
+  );
+}
+
+// ─── IMPOSTAZIONI ────────────────────────────────────────────────────────────
+function ImpostazioniPage({stdWeek,setStdWeek,allData,setAllData,currentMonth,setCurrentMonth,setPage,
+  geoSettings,saveGeo,onCambiaAnno,onLogout,isAdmin,allFlags,flags,resolveFlag,refreshAllFlags,
+  allUsers,currentUser,viewingProfile,isOwnData,reloadData}) {
+
+  const GIORNI_STD=["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato"];
+  const GIORNI_IDX=[1,2,3,4,5,6];
+  const [adminTab,setAdminTab]=useState("flags"); // "flags" | "users"
+  const [newUserEmail,setNewUserEmail]=useState("");
+  const [newUserPass,setNewUserPass]=useState("");
+  const [newUserUsername,setNewUserUsername]=useState("");
+  const [newUserRole,setNewUserRole]=useState("dipendente");
+  const [newUserFullName,setNewUserFullName]=useState("");
+  const [createMsg,setCreateMsg]=useState(null);
+  const [creating,setCreating]=useState(false);
+  const [resolving,setResolving]=useState(null);
+
+  function handleStdChange(dowIdx,val) {
+    const mins=parseStdInput(val);
+    if (mins===null) return;
+    const newW=[...stdWeek];newW[dowIdx]=mins;setStdWeek(newW);
+  }
+  function parseStdInput(v) {
+    v=v.trim();if(!v)return 0;
+    if(v.includes(":")){const[h,m]=v.split(":").map(Number);if(isNaN(h)||isNaN(m))return null;return h*60+m;}
+    const n=parseInt(v);if(isNaN(n))return null;return n*60;
+  }
+  function applicaACalendario() {
+    const newData={};
+    for (let m=0;m<12;m++) {
+      const md=allData[m]||initMonth(ANNO,m,stdWeek);
+      newData[m]=md.map(e=>{if(e.col_c==="FESTA")return{...e,ore_std:0};const dow=GIORNI.indexOf(e.giorno);return{...e,ore_std:stdWeek[dow]};});
+    }
+    setAllData(newData);
+    // Salva tutti i mesi
+    for (let m=0;m<12;m++) { dbSaveMonth(_viewingUserId,ANNO,m,newData[m]); }
+  }
+
+  async function createUser() {
+    if (!newUserEmail||!newUserPass||!newUserUsername) { setCreateMsg({ok:false,msg:"Compila tutti i campi obbligatori."}); return; }
+    setCreating(true);setCreateMsg(null);
+    // Usa la funzione admin di Supabase
+    const {data,error}=await supabase.auth.admin?.createUser?.({
+      email:newUserEmail,password:newUserPass,
+      user_metadata:{username:newUserUsername,role:newUserRole,full_name:newUserFullName},
+      email_confirm:true
+    });
+    if (error) {
+      // Fallback: sign up normale
+      const {data:d2,error:e2}=await supabase.auth.signUp({
+        email:newUserEmail,password:newUserPass,
+        options:{data:{username:newUserUsername,role:newUserRole,full_name:newUserFullName}}
+      });
+      if (e2) { setCreateMsg({ok:false,msg:e2.message}); setCreating(false); return; }
+      // Aggiorna profilo manualmente
+      if (d2?.user) {
+        await supabase.from('profiles').upsert({
+          id:d2.user.id,username:newUserUsername,role:newUserRole,full_name:newUserFullName
+        },{onConflict:'id'});
+      }
+      setCreateMsg({ok:true,msg:"Utente creato! Verifica email richiesta."});
+    } else {
+      setCreateMsg({ok:true,msg:"Utente creato con successo!"});
+    }
+    setCreating(false);
+    setNewUserEmail("");setNewUserPass("");setNewUserUsername("");setNewUserFullName("");
+    // Ricarica utenti
+    const users=await dbLoadAllUsers();
+    // Nota: non possiamo aggiornare allUsers direttamente qui senza setter, ma il refresh avverrà al reload
+  }
+
+  const S={
+    page:{padding:"16px",background:"#080810",minHeight:"100vh",color:"#ddd8cc"},
+    section:{background:"#111118",border:"1px solid #1e1e2e",padding:"16px",marginBottom:"12px"},
+    title:{fontSize:9,letterSpacing:3,color:"#4ade80",marginBottom:14,fontWeight:"bold"},
+    label:{fontSize:9,color:"#6b7280",letterSpacing:1,marginBottom:4,display:"block"},
+    inp:{background:"#0e0e16",color:"#e8e6df",border:"1px solid #1e1e2e",fontFamily:"'Courier New',monospace",
+      fontSize:14,fontWeight:"bold",padding:"8px 10px",width:"100%",textAlign:"center",outline:"none"},
+    inpSm:{background:"#0e0e16",color:"#e8e6df",border:"1px solid #1e1e2e",fontFamily:"'Courier New',monospace",
+      fontSize:12,padding:"8px 10px",width:"100%",outline:"none"},
+    row:{display:"flex",alignItems:"center",gap:10,marginBottom:10},
+    dayLabel:{fontSize:10,color:"#9ca3af",width:80,letterSpacing:1,flexShrink:0},
+    btn:(bg,col)=>({width:"100%",padding:"14px",fontSize:10,letterSpacing:3,fontWeight:"bold",
+      background:bg,color:col,border:`1px solid ${bg}`,cursor:"pointer",fontFamily:"'Courier New',monospace",marginBottom:8}),
+    note:{fontSize:8,color:"#4b5563",letterSpacing:1,marginTop:8,lineHeight:1.6},
+  };
+
+  const pendingFlags = isAdmin ? allFlags : flags;
+
+  return (
+    <div style={S.page}>
+
+      {/* ── FLAGS / RICHIESTE MODIFICA ─────────────────────────── */}
+      {pendingFlags.length>0&&(
+        <div style={{...S.section,borderLeft:"3px solid #f59e0b"}}>
+          <div style={{...S.title,color:"#f59e0b"}}>
+            🚩 RICHIESTE MODIFICA IN ATTESA ({pendingFlags.length})
+          </div>
+          {isAdmin&&(
+            <div style={{fontSize:8,color:"#4b5563",letterSpacing:1,marginBottom:14,lineHeight:1.6}}>
+              Approva o rifiuta le richieste dei dipendenti. Approvando, la modifica verrà applicata automaticamente.
+            </div>
+          )}
+          {!isAdmin&&(
+            <div style={{fontSize:8,color:"#4b5563",letterSpacing:1,marginBottom:14,lineHeight:1.6}}>
+              Le tue richieste di modifica in attesa di approvazione da parte dell'admin.
+            </div>
+          )}
+          <div style={{display:"grid",gap:8}}>
+            {pendingFlags.map(flag=>(
+              <div key={flag.id} style={{background:"#0e0e16",border:"1px solid #2a2a3e",padding:"12px"}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:8,marginBottom:8}}>
+                  <div>
+                    {isAdmin&&(
+                      <div style={{fontSize:8,color:"#818cf8",letterSpacing:1,marginBottom:4}}>
+                        👤 {flag.profiles?.username?.toUpperCase()||flag.user_id.slice(0,8)}
+                      </div>
+                    )}
+                    <div style={{fontSize:9,color:"#9ca3af",marginBottom:2}}>
+                      {MESI_S[flag.mese]} · Giorno {flag.day_index+1} · <span style={{color:"#ddd8cc"}}>{flag.field.toUpperCase()}</span>
+                    </div>
+                    <div style={{fontSize:9,display:"flex",gap:8,alignItems:"center"}}>
+                      <span style={{color:"#6b7280"}}>{flag.current_val||"(vuoto)"}</span>
+                      <span style={{color:"#444"}}>→</span>
+                      <span style={{color:"#4ade80",fontWeight:"bold"}}>{flag.requested_val}</span>
+                    </div>
+                    {flag.note&&<div style={{fontSize:8,color:"#6b7280",marginTop:4,fontStyle:"italic"}}>{flag.note}</div>}
+                    <div style={{fontSize:7,color:"#333",marginTop:4}}>
+                      {new Date(flag.created_at).toLocaleDateString("it-IT",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}
+                    </div>
+                  </div>
+                  {isAdmin&&(
+                    <div style={{display:"flex",gap:6,flexShrink:0}}>
+                      <button
+                        disabled={resolving===flag.id}
+                        onClick={async()=>{setResolving(flag.id);await resolveFlag(flag.id,true,true);setResolving(null);}}
+                        style={{padding:"5px 10px",background:"#22c55e",color:"#000",border:"none",
+                          cursor:"pointer",fontFamily:"'Courier New',monospace",fontSize:8,fontWeight:"bold"}}>
+                        {resolving===flag.id?"◌":"✓ APPROVA"}
+                      </button>
+                      <button
+                        disabled={resolving===flag.id}
+                        onClick={async()=>{setResolving(flag.id);await resolveFlag(flag.id,false,false);setResolving(null);}}
+                        style={{padding:"5px 10px",background:"transparent",color:"#ef4444",
+                          border:"1px solid #ef444433",cursor:"pointer",fontFamily:"'Courier New',monospace",fontSize:8}}>
+                        ✗ RIFIUTA
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          {isAdmin&&(
+            <button onClick={refreshAllFlags}
+              style={{...S.btn("#1a1a28","#4ade80"),border:"1px solid #4ade8033",marginTop:8}}>
+              ↻ AGGIORNA
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* ── ADMIN: GESTIONE UTENTI ─────────────────────────────── */}
+      {isAdmin&&(
+        <div style={{...S.section,borderLeft:"3px solid #818cf8"}}>
+          <div style={{...S.title,color:"#818cf8"}}>★ CREA NUOVO UTENTE</div>
+          <div style={{display:"grid",gap:8,marginBottom:14}}>
+            <div>
+              <label style={S.label}>USERNAME *</label>
+              <input style={S.inpSm} value={newUserUsername} onChange={e=>setNewUserUsername(e.target.value)} placeholder="mario.rossi"/>
+            </div>
+            <div>
+              <label style={S.label}>EMAIL *</label>
+              <input style={S.inpSm} type="email" value={newUserEmail} onChange={e=>setNewUserEmail(e.target.value)} placeholder="mario@farmacia.it"/>
+            </div>
+            <div>
+              <label style={S.label}>PASSWORD *</label>
+              <input style={S.inpSm} type="password" value={newUserPass} onChange={e=>setNewUserPass(e.target.value)} placeholder="minimo 6 caratteri"/>
+            </div>
+            <div>
+              <label style={S.label}>NOME COMPLETO</label>
+              <input style={S.inpSm} value={newUserFullName} onChange={e=>setNewUserFullName(e.target.value)} placeholder="Mario Rossi"/>
+            </div>
+            <div>
+              <label style={S.label}>RUOLO</label>
+              <select value={newUserRole} onChange={e=>setNewUserRole(e.target.value)}
+                style={{...S.inpSm,textAlign:"left"}}>
+                <option value="dipendente">DIPENDENTE</option>
+                <option value="admin">ADMIN</option>
+              </select>
+            </div>
+          </div>
+          {createMsg&&(
+            <div style={{fontSize:9,color:createMsg.ok?"#4ade80":"#ef4444",marginBottom:8,letterSpacing:1}}>
+              {createMsg.ok?"✓ ":"⚠ "}{createMsg.msg}
+            </div>
+          )}
+          <button onClick={createUser} disabled={creating}
+            style={S.btn(creating?"#1a1a28":"#818cf8","#fff")}>
+            {creating?"◌ CREAZIONE...":"+ CREA UTENTE"}
+          </button>
+          <div style={S.note}>
+            L'utente potrà accedere con email e password. Dopo la creazione potrebbe essere necessaria la conferma email.
+          </div>
+        </div>
+      )}
+
+      {/* ── ANNO ── */}
+      <div style={S.section}>
+        <div style={S.title}>ANNO DI LAVORO</div>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",
+          background:"#0e0e16",border:"1px solid #1e1e2e",padding:"12px 16px"}}>
+          <span style={{fontSize:9,color:"#6b7280",letterSpacing:2}}>ANNO CORRENTE</span>
+          <span style={{fontSize:28,fontWeight:"bold",color:"#4ade80",letterSpacing:4}}>{ANNO}</span>
+        </div>
+        <button style={{...S.btn("#1a1a28","#4ade80"),marginTop:10,border:"1px solid #4ade8033"}}
+          onClick={onCambiaAnno}>✎ CAMBIA ANNO</button>
+        <div style={S.note}>I dati di ogni anno vengono salvati su Supabase.</div>
+      </div>
+
+      {/* ── ORARIO STANDARD ── */}
+      <div style={S.section}>
+        <div style={S.title}>ORARIO STANDARD SETTIMANALE</div>
+        <div style={{fontSize:8,color:"#4b5563",letterSpacing:1,marginBottom:14,lineHeight:1.6}}>
+          Imposta le ore standard per ogni giorno. Formato: HH:MM oppure ore intere.
+        </div>
+        {GIORNI_STD.map((giorno,i)=>{
+          const dowIdx=GIORNI_IDX[i],val=stdWeek[dowIdx];
+          return (
+            <div key={giorno} style={S.row}>
+              <span style={S.dayLabel}>{giorno.toUpperCase()}</span>
+              <input style={S.inp} type="text" defaultValue={minToTime(val).replace("--:--","00:00")}
+                onBlur={ev=>handleStdChange(dowIdx,ev.target.value)}
+                onFocus={ev=>ev.target.select()}
+                onKeyDown={ev=>{if(ev.key==="Enter")ev.target.blur();}}/>
+              <span style={{fontSize:9,color:"#4ade80",width:40,textAlign:"right",flexShrink:0}}>
+                {val===0?"─":minToTime(val)}
+              </span>
+            </div>
+          );
+        })}
+        <div style={{marginTop:14}}>
+          <button style={S.btn("#4ade80","#000")} onClick={applicaACalendario}>↻ APPLICA A TUTTO IL CALENDARIO</button>
+          <button style={{...S.btn("#1a1a28","#86efac"),border:"1px solid #4ade8033"}}
+            onClick={()=>setStdWeek([...DEFAULT_STD_WEEK])}>↺ RIPRISTINA PREDEFINITO (8H/GG)</button>
+        </div>
+        <div style={S.note}>
+          "Applica" aggiorna tutti i giorni dell'anno. Le feste rimangono a 0h.
+        </div>
+      </div>
+
+      {/* ── GEOLOCALIZZAZIONE ── */}
+      <GeoImpostazioni S={S} geoSettings={geoSettings} saveGeo={saveGeo}/>
+
+      {/* ── ACCOUNT ── */}
+      <div style={S.section}>
+        <div style={S.title}>ACCOUNT</div>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+          <div>
+            <div style={{fontSize:9,color:"#6b7280",letterSpacing:1}}>UTENTE</div>
+            <div style={{fontSize:13,color:"#ddd8cc",fontWeight:"bold"}}>{currentUser?.username}</div>
+          </div>
+          <span style={{fontSize:8,color:currentUser?.role==="admin"?"#f59e0b":"#4ade80",
+            background:currentUser?.role==="admin"?"#f59e0b22":"#4ade8022",
+            border:`1px solid ${currentUser?.role==="admin"?"#f59e0b44":"#4ade8044"}`,
+            padding:"2px 8px",letterSpacing:2}}>
+            {currentUser?.role?.toUpperCase()}
+          </span>
+        </div>
+        <button onClick={onLogout}
+          style={{...S.btn("#1a1a28","#ef4444"),border:"1px solid #ef444433"}}>
+          → ESCI / LOGOUT
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function GeoImpostazioni({S,geoSettings,saveGeo}) {
+  const [lat,setLat]=useState(geoSettings?.lat??'');
+  const [lon,setLon]=useState(geoSettings?.lon??'');
+  const [raggio,setRaggio]=useState(geoSettings?.raggio??200);
+  const [enabled,setEnabled]=useState(geoSettings?.enabled??false);
+  const [status,setStatus]=useState(null);
+  const [loading,setLoading]=useState(false);
+
+  useEffect(()=>{
+    setLat(geoSettings?.lat??'');setLon(geoSettings?.lon??'');
+    setRaggio(geoSettings?.raggio??200);setEnabled(geoSettings?.enabled??false);
+  },[geoSettings]);
+
+  function salva() {
+    const lt=parseFloat(String(lat).replace(',','.')),ln=parseFloat(String(lon).replace(',','.'));
+    const r=parseInt(raggio);
+    if (isNaN(lt)||isNaN(ln)||isNaN(r)||r<10) { setStatus({ok:false,msg:'Inserisci coordinate e raggio validi (min 10m).'}); return; }
+    saveGeo({lat:lt,lon:ln,raggio:r,enabled});
+    setStatus({ok:true,msg:`Salvato: ${lt.toFixed(6)}, ${ln.toFixed(6)} · raggio ${r}m`});
+  }
+  function disabilita() {
+    saveGeo({lat:null,lon:null,raggio:200,enabled:false});
+    setLat('');setLon('');setRaggio(200);setEnabled(false);
+    setStatus({ok:true,msg:'Geolocalizzazione disabilitata.'});
+  }
+  async function usaPosizione() {
+    setLoading(true);setStatus(null);
+    try { const pos=await getPosizioneAttuale();setLat(pos.lat.toFixed(6));setLon(pos.lon.toFixed(6));setStatus({ok:true,msg:`Posizione acquisita: ${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)}`}); }
+    catch(e) { setStatus({ok:false,msg:e}); }
+    setLoading(false);
+  }
+
+  return (
+    <div style={S.section}>
+      <div style={S.title}>GEOLOCALIZZAZIONE TIMBRATURA</div>
+      <div style={{fontSize:8,color:"#4b5563",letterSpacing:1,marginBottom:14,lineHeight:1.6}}>
+        Se abilitata, la timbratura viene bloccata se sei fuori dal raggio impostato.
+      </div>
+      <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
+        <span style={{fontSize:9,color:"#9ca3af",letterSpacing:1}}>ABILITATA</span>
+        <button onClick={()=>setEnabled(p=>!p)}
+          style={{padding:"4px 12px",background:enabled?"#22c55e":"#1a1a28",color:enabled?"#000":"#6b7280",
+            border:"1px solid",borderColor:enabled?"#22c55e":"#2a2a3e",cursor:"pointer",
+            fontFamily:"'Courier New',monospace",fontSize:9}}>
+          {enabled?"ON":"OFF"}
+        </button>
+      </div>
+      <button style={{...S.btn('#1a1a28','#4ade80'),border:'1px solid #4ade8033',marginBottom:12,opacity:loading?0.5:1}}
+        onClick={usaPosizione} disabled={loading}>
+        {loading?'◌ ACQUISIZIONE GPS...':'⊕ USA POSIZIONE ATTUALE'}
+      </button>
+      <div style={S.row}><span style={{...S.dayLabel,width:80}}>LATITUDINE</span><input style={S.inp} type="text" inputMode="decimal" value={lat} onChange={e=>setLat(e.target.value)} placeholder="es. 45.464200"/></div>
+      <div style={S.row}><span style={{...S.dayLabel,width:80}}>LONGITUDINE</span><input style={S.inp} type="text" inputMode="decimal" value={lon} onChange={e=>setLon(e.target.value)} placeholder="es. 9.189800"/></div>
+      <div style={S.row}><span style={{...S.dayLabel,width:80}}>RAGGIO (m)</span><input style={S.inp} type="number" min="10" max="5000" value={raggio} onChange={e=>setRaggio(e.target.value)}/></div>
+      {status&&<div style={{fontSize:8,letterSpacing:1,marginBottom:8,lineHeight:1.6,color:status.ok?'#4ade80':'#ef4444'}}>{status.ok?'✓ ':'⚠ '}{status.msg}</div>}
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+        <button style={S.btn('#4ade80','#000')} onClick={salva}>SALVA</button>
+        <button style={{...S.btn('#1a1a28','#ef4444'),border:'1px solid #ef444433'}} onClick={disabilita}>DISABILITA</button>
+      </div>
+      <div style={S.note}>Coordinate da Google Maps: tieni premuto → copia i numeri.<br/>Raggio consigliato: 100-300m.</div>
+    </div>
+  );
+}
+
+// ─── MOUNT ────────────────────────────────────────────────────────────────────
+document.addEventListener('farmatime-start',function(){
+  const root=ReactDOM.createRoot(document.getElementById('app-root'));
+  root.render(<App/>);
+});
+</script>
+</body>
+</html>
